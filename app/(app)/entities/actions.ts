@@ -1,0 +1,349 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+
+import { requireSession } from "@/lib/auth"
+import { getEntity } from "@/lib/entities/registry"
+import {
+  listEntities,
+  relationOptions,
+  removeEntity,
+  saveEntity,
+  validateRelations,
+  validateValues,
+} from "@/lib/entities/server"
+
+export async function fetchEntities(
+  key: string,
+  page: number,
+  search: string,
+  status: string,
+  limit: number,
+  filters: Record<string, string>,
+  sort?: { field: string; direction: "asc" | "desc" },
+) {
+  const session = await requireSession()
+  return listEntities(session, key, { page, search, status, limit, filters, sort })
+}
+
+export async function saveAccountWithContacts(
+  values: Record<string, unknown>,
+  contacts: {
+    first_name: string
+    last_name: string
+    title: string
+    email: string
+    phone: string
+    is_primary: boolean
+  }[],
+) {
+  const session = await requireSession()
+  if (!session.can("accounts", "create")) {
+    return { ok: false, error: "You can't create accounts." }
+  }
+
+  const config = getEntity("accounts")
+  if (!config) return { ok: false, error: "Unknown module." }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supabase = session.supabase as any
+  let accountId: string | null = null
+  try {
+    const data = validateValues(config, values, true)
+    await validateRelations(session, config, data)
+    data.org_id = session.profile.org_id
+
+    const { data: account, error: accountError } = await supabase
+      .from("accounts")
+      .insert(data)
+      .select("id")
+      .single()
+    if (accountError) return { ok: false, error: accountError.message }
+    const newAccountId = String(account.id)
+    accountId = newAccountId
+
+    const rows = contacts
+      .filter((contact) => contact.first_name.trim())
+      .map((contact) => ({
+        org_id: session.profile.org_id,
+        account_id: newAccountId,
+        first_name: contact.first_name.trim(),
+        last_name: contact.last_name.trim() || null,
+        title: contact.title.trim() || null,
+        email: contact.email.trim() || null,
+        phone: contact.phone.trim() || null,
+        is_primary: contact.is_primary,
+      }))
+
+    if (rows.length) {
+      const { error: contactsError } = await supabase.from("contacts").insert(rows)
+      if (contactsError) throw new Error(contactsError.message)
+    }
+
+    await session.supabase.rpc("log_audit", {
+      p_module: "accounts",
+      p_entity: "accounts",
+      p_entity_id: accountId,
+      p_action: "create",
+      p_changes: {
+        fields: Object.keys(data),
+        contacts: rows.length,
+      },
+    })
+
+    revalidatePath("/accounts")
+    return { ok: true, id: accountId }
+  } catch (caught) {
+    if (accountId) {
+      await session.supabase.from("accounts").delete().eq("id", accountId)
+    }
+    return {
+      ok: false,
+      error: caught instanceof Error ? caught.message : "Could not save this account.",
+    }
+  }
+}
+
+export async function fetchRelationOptions(key: string, fieldName: string) {
+  const session = await requireSession()
+  return relationOptions(session, key, fieldName)
+}
+
+export async function fetchMasterDataOptions(typeCode: string) {
+  const session = await requireSession()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supabase = session.supabase as any
+
+  const { data: type } = await supabase
+    .from("master_data_types")
+    .select("id")
+    .eq("org_id", session.profile.org_id)
+    .eq("code", typeCode)
+    .maybeSingle()
+
+  if (!type) return { options: [] as { value: string; label: string }[] }
+
+  const { data, error } = await supabase
+    .from("master_data_items")
+    .select("code, label, is_active, sort_order")
+    .eq("type_id", type.id)
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true })
+
+  if (error) return { options: [] as { value: string; label: string }[], error: error.message }
+
+  return {
+    options: ((data ?? []) as { code: string; label: string }[]).map((item) => ({
+      value: item.code,
+      label: item.label,
+    })),
+  }
+}
+
+export async function searchRelationOptions(
+  key: string,
+  fieldName: string,
+  query: string,
+  limit = 10,
+) {
+  const session = await requireSession()
+  return relationOptions(session, key, fieldName, { search: query, limit })
+}
+
+function revalidateModuleViews(entityModule: string) {
+  const modulePath = `/${entityModule.replace("_", "-")}`
+  revalidatePath(modulePath)
+  // The pipeline board lives at a dashboard sub-route.
+  if (entityModule === "opportunities") revalidatePath(`${modulePath}/dashboard`)
+}
+
+export async function saveEntityAction(
+  key: string,
+  id: string | null,
+  values: Record<string, unknown>,
+) {
+  const session = await requireSession()
+  const result = await saveEntity(session, key, id, values)
+  if (result.ok) {
+    const entityModule = getEntity(key)?.module
+    if (entityModule) revalidateModuleViews(entityModule)
+  }
+  return result
+}
+
+export async function deleteEntityAction(key: string, id: string) {
+  const session = await requireSession()
+  const result = await removeEntity(session, key, id)
+  if (result.ok) {
+    const entityModule = getEntity(key)?.module
+    if (entityModule) revalidateModuleViews(entityModule)
+  }
+  return result
+}
+
+export async function fetchChildRows(
+  childKey: string,
+  fkField: string,
+  parentId: string,
+) {
+  const session = await requireSession()
+  const config = getEntity(childKey)
+  if (!config?.child || !session.can(config.module, "view")) {
+    return { rows: [], error: "No access." }
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let query = (session.supabase as any)
+    .from(config.table)
+    .select("*")
+    .eq(fkField, parentId)
+  if (config.tenantScoped) {
+    query = query.eq("org_id", session.profile.org_id)
+  }
+  const { data, error } = await query.order(config.defaultOrder, { ascending: false })
+  if (error) return { rows: [], error: error.message }
+  return { rows: (data ?? []) as Record<string, unknown>[] }
+}
+
+export async function saveChildRow(
+  childKey: string,
+  values: Record<string, unknown>,
+  keys: Record<string, unknown>,
+  isCreate: boolean,
+) {
+  const session = await requireSession()
+  const config = getEntity(childKey)
+  if (!config?.child) return { ok: false, error: "Unknown child table." }
+  const action = isCreate ? "create" : "update"
+  if (!session.can(config.module, action)) {
+    return { ok: false, error: `You can't ${action} here.` }
+  }
+
+  try {
+    const data = validateValues(config, values, isCreate)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const table = (session.supabase as any).from(config.table)
+    const { error } = isCreate
+      ? await table.insert(data)
+      : await table.update(data).match(keys)
+    if (error) return { ok: false, error: error.message }
+    return { ok: true }
+  } catch (caught) {
+    return {
+      ok: false,
+      error: caught instanceof Error ? caught.message : "Could not save this child row.",
+    }
+  }
+}
+
+export async function removeChildRow(childKey: string, keys: Record<string, unknown>) {
+  const session = await requireSession()
+  const config = getEntity(childKey)
+  if (!config?.child) return { ok: false, error: "Unknown child table." }
+  if (!session.can(config.module, "delete")) {
+    return { ok: false, error: "You can't delete here." }
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (session.supabase as any).from(config.table).delete().match(keys)
+  if (error) return { ok: false, error: error.message }
+  return { ok: true }
+}
+
+export async function saveOrderWithItems(
+  values: Record<string, unknown>,
+  items: {
+    product_id: string
+    uom_id: string
+    quantity: number
+    unit_price: number
+    discount_amount: number
+    tax_amount: number
+    line_total: number
+    promo_id: string | null
+    is_free_item: boolean
+  }[],
+) {
+  const session = await requireSession()
+  if (!session.can("orders", "create")) {
+    return { ok: false, error: "You can't create orders." }
+  }
+
+  const config = getEntity("orders")
+  if (!config) return { ok: false, error: "Unknown module." }
+
+  if (!items.length) {
+    return { ok: false, error: "Add at least one order item." }
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supabase = session.supabase as any
+  let orderId: string | null = null
+
+  try {
+    const data = validateValues(config, values, true)
+    await validateRelations(session, config, data)
+    data.org_id = session.profile.org_id
+
+    const sanitizedItems = items.map((item) => {
+      const quantity = Number(item.quantity) || 0
+      const unitPrice = Number(item.unit_price) || 0
+      const discountAmount = Number(item.discount_amount) || 0
+      const taxAmount = Number(item.tax_amount) || 0
+      return {
+        product_id: item.product_id,
+        uom_id: item.uom_id,
+        quantity,
+        unit_price: unitPrice,
+        discount_amount: discountAmount,
+        tax_amount: taxAmount,
+        line_total: Math.max(0, quantity * unitPrice - discountAmount + taxAmount),
+        promo_id: item.promo_id || null,
+        is_free_item: Boolean(item.is_free_item),
+        fulfilled_qty: 0,
+      }
+    })
+
+    const subtotal = sanitizedItems.reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
+    const discountTotal = sanitizedItems.reduce((sum, item) => sum + item.discount_amount, 0)
+    const taxTotal = sanitizedItems.reduce((sum, item) => sum + item.tax_amount, 0)
+    data.subtotal = subtotal
+    data.discount_total = discountTotal
+    data.tax_total = taxTotal
+    data.grand_total = subtotal - discountTotal + taxTotal
+
+    const { data: order, error: orderError } = await supabase
+      .from("orders")
+      .insert(data)
+      .select("id")
+      .single()
+    if (orderError) return { ok: false, error: orderError.message }
+    orderId = String(order.id)
+
+    const rows = sanitizedItems.map((item) => ({ ...item, order_id: orderId }))
+
+    const { error: itemsError } = await supabase.from("order_items").insert(rows)
+    if (itemsError) throw new Error(itemsError.message)
+
+    await session.supabase.rpc("log_audit", {
+      p_module: "orders",
+      p_entity: "orders",
+      p_entity_id: orderId,
+      p_action: "create",
+      p_changes: {
+        fields: Object.keys(data),
+        items: rows.length,
+      },
+    })
+
+    revalidatePath("/orders")
+    return { ok: true, id: orderId }
+  } catch (caught) {
+    if (orderId) {
+      await session.supabase.from("order_items").delete().eq("order_id", orderId)
+      await session.supabase.from("orders").delete().eq("id", orderId)
+    }
+    return {
+      ok: false,
+      error: caught instanceof Error ? caught.message : "Could not save this order.",
+    }
+  }
+}
