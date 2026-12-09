@@ -57,12 +57,15 @@ import {
 } from "@/components/ui/drawer"
 import { Input } from "@/components/ui/input"
 import {
+  convertLeadAction,
   deleteEntityAction,
   fetchEntities,
   fetchMasterDataOptions,
   fetchRelationOptions,
   saveEntityAction,
 } from "@/app/(app)/entities/actions"
+import { mapValues } from "@/lib/entities/convert-mapping"
+import { getEntity } from "@/lib/entities/registry"
 import { fieldDisplayLabel } from "@/lib/entities/format"
 import { childEntitiesFor } from "@/lib/entities/registry"
 import {
@@ -359,6 +362,17 @@ export function EntityManager({
     Record<string, { value: string; label: string }[]>
   >({})
   const [deleting, setDeleting] = React.useState<EntityRow | null>(null)
+  const [converting, setConverting] = React.useState<EntityRow | null>(null)
+  const [convertCreatingOpp, setConvertCreatingOpp] = React.useState(false)
+  const [convertOppName, setConvertOppName] = React.useState("")
+  const [convertAccountName, setConvertAccountName] = React.useState("")
+  const [convertAccountWebsite, setConvertAccountWebsite] = React.useState("")
+  const [convertAccountIndustry, setConvertAccountIndustry] = React.useState("")
+  const [convertAccountDesc, setConvertAccountDesc] = React.useState("")
+  const [convertContactFirst, setConvertContactFirst] = React.useState("")
+  const [convertContactLast, setConvertContactLast] = React.useState("")
+  const [convertContactEmail, setConvertContactEmail] = React.useState("")
+  const [convertContactPhone, setConvertContactPhone] = React.useState("")
   const [pending, startTransition] = React.useTransition()
   const router = useRouter()
 
@@ -502,6 +516,49 @@ export function EntityManager({
       }
       toast.success(`${config.singular} deleted.`)
       setDeleting(null)
+      refresh(page)
+    })
+  }
+
+  function convertLead() {
+    if (!converting?.id) return
+    startTransition(async () => {
+      toast.loading("Converting lead...", { id: "lead-convert" })
+      const result = await convertLeadAction({
+        leadId: String(converting.id),
+        accountId: null,
+        createOpportunity: convertCreatingOpp,
+        opportunityName: convertOppName || undefined,
+        accountOverrides: {
+          name: convertAccountName || undefined,
+          website: convertAccountWebsite || undefined,
+          industry: convertAccountIndustry || undefined,
+          description: convertAccountDesc || undefined,
+        },
+        contactOverrides: {
+          first_name: convertContactFirst || undefined,
+          last_name: convertContactLast || undefined,
+          email: convertContactEmail || undefined,
+          phone: convertContactPhone || undefined,
+        },
+      })
+      toast.dismiss("lead-convert")
+      if (!result.ok) {
+        toast.error(result.error ?? "Could not convert lead.")
+        return
+      }
+      toast.success("Lead converted successfully.")
+      setConverting(null)
+      setConvertCreatingOpp(false)
+      setConvertOppName("")
+      setConvertAccountName("")
+      setConvertAccountWebsite("")
+      setConvertAccountIndustry("")
+      setConvertAccountDesc("")
+      setConvertContactFirst("")
+      setConvertContactLast("")
+      setConvertContactEmail("")
+      setConvertContactPhone("")
       refresh(page)
     })
   }
@@ -1048,6 +1105,37 @@ export function EntityManager({
                             <LayersIcon className="size-3.5" />
                           </Link>
                         ) : null}
+                        {config.key === "leads" && !row.converted_at && canUpdate ? (
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            className="mr-1"
+                            onClick={() => {
+                              setConvertCreatingOpp(false)
+                              setConvertOppName("")
+                              const leadConfig = getEntity("leads")
+                              const accountConfig = getEntity("accounts")
+                              const contactConfig = getEntity("contacts")
+                              const mappedAcc = leadConfig && accountConfig ? mapValues(row as Record<string, unknown>, leadConfig, accountConfig) : {}
+                              const mappedCon = leadConfig && contactConfig ? mapValues(row as Record<string, unknown>, leadConfig, contactConfig) : {}
+                              const company = String(row.company || [row.first_name, row.last_name].filter(Boolean).join(" ") || "")
+                              setConvertAccountName(String(mappedAcc.name || company || ""))
+                              setConvertAccountWebsite(String(mappedAcc.website || ""))
+                              setConvertAccountIndustry(String(mappedAcc.industry || ""))
+                              setConvertAccountDesc(String(mappedAcc.description || ""))
+                              setConvertContactFirst(String(mappedCon.first_name || row.first_name || ""))
+                              setConvertContactLast(String(mappedCon.last_name || row.last_name || ""))
+                              setConvertContactEmail(String(mappedCon.email || row.email || ""))
+                              setConvertContactPhone(String(mappedCon.phone || row.phone || ""))
+                              setConverting(row)
+                            }}
+                          >
+                            Convert
+                          </Button>
+                        ) : null}
+                        {config.key === "leads" && row.converted_at ? (
+                          <span className="mr-1 text-[10px] text-muted-foreground">Converted</span>
+                        ) : null}
                         {canUpdate ? (
                           <Button
                             variant="ghost"
@@ -1243,6 +1331,124 @@ export function EntityManager({
               disabled={pending}
             >
               Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(converting)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConverting(null)
+            setConvertCreatingOpp(false)
+            setConvertOppName("")
+            setConvertAccountName("")
+            setConvertAccountWebsite("")
+            setConvertAccountIndustry("")
+            setConvertAccountDesc("")
+            setConvertContactFirst("")
+            setConvertContactLast("")
+            setConvertContactEmail("")
+            setConvertContactPhone("")
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Convert Lead</DialogTitle>
+            <DialogDescription>
+              Review and edit mapped Account fields (prefilled from Lead), then convert.
+            </DialogDescription>
+          </DialogHeader>
+          {converting ? (
+            <div className="space-y-3 text-sm">
+              <div className="rounded border bg-muted/30 p-3 text-xs">
+                <div className="font-medium">{String(converting.first_name ?? "")} {String(converting.last_name ?? "")}</div>
+                <div className="text-muted-foreground">{String(converting.company ?? "—")}</div>
+                <div className="text-muted-foreground">{String(converting.email ?? "—")}</div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="sm:col-span-2 text-xs font-medium text-foreground">Account (prefilled)</div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs text-muted-foreground">Account name</label>
+                  <Input value={convertAccountName} onChange={(e) => setConvertAccountName(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">Website</label>
+                  <Input value={convertAccountWebsite} onChange={(e) => setConvertAccountWebsite(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">Industry</label>
+                  <Input value={convertAccountIndustry} onChange={(e) => setConvertAccountIndustry(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs text-muted-foreground">Description</label>
+                  <Input value={convertAccountDesc} onChange={(e) => setConvertAccountDesc(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div className="sm:col-span-2 text-xs font-medium text-foreground pt-1">Contact (prefilled)</div>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">First name</label>
+                  <Input value={convertContactFirst} onChange={(e) => setConvertContactFirst(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">Last name</label>
+                  <Input value={convertContactLast} onChange={(e) => setConvertContactLast(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">Email</label>
+                  <Input value={convertContactEmail} onChange={(e) => setConvertContactEmail(e.target.value)} className="h-8 text-xs" />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">Phone</label>
+                  <Input value={convertContactPhone} onChange={(e) => setConvertContactPhone(e.target.value)} className="h-8 text-xs" />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={convertCreatingOpp}
+                  onChange={(e) => setConvertCreatingOpp(e.target.checked)}
+                  className="size-3.5 accent-[var(--primary)]"
+                />
+                Also create an Opportunity
+              </label>
+              {convertCreatingOpp ? (
+                <div>
+                  <label className="mb-1 block text-xs text-muted-foreground">Opportunity name (optional)</label>
+                  <Input
+                    value={convertOppName}
+                    onChange={(e) => setConvertOppName(e.target.value)}
+                    placeholder="Opportunity name"
+                    className="h-8 text-xs"
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setConverting(null)
+                setConvertCreatingOpp(false)
+                setConvertOppName("")
+                setConvertAccountName("")
+                setConvertAccountWebsite("")
+                setConvertAccountIndustry("")
+                setConvertAccountDesc("")
+                setConvertContactFirst("")
+                setConvertContactLast("")
+                setConvertContactEmail("")
+                setConvertContactPhone("")
+              }}
+            >
+              Cancel
+            </Button>
+            <Button size="sm" onClick={convertLead} disabled={pending}>
+              {pending ? <LoaderCircleIcon className="animate-spin" /> : null}
+              Convert
             </Button>
           </DialogFooter>
         </DialogContent>

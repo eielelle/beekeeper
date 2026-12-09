@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 
 import { requireSession } from "@/lib/auth"
+import { mapValues } from "@/lib/entities/convert-mapping"
 import { getEntity } from "@/lib/entities/registry"
 import {
   listEntities,
@@ -345,5 +346,161 @@ export async function saveOrderWithItems(
       ok: false,
       error: caught instanceof Error ? caught.message : "Could not save this order.",
     }
+  }
+}
+
+export async function convertLeadAction(input: {
+  leadId: string
+  accountId?: string | null
+  createOpportunity?: boolean
+  opportunityName?: string
+  accountOverrides?: Record<string, unknown>
+  contactOverrides?: Record<string, unknown>
+}) {
+  const session = await requireSession()
+  if (!session.can("leads", "update")) {
+    return { ok: false, error: "You don't have permission to convert leads." }
+  }
+  if (!session.can("accounts", "create") && !input.accountId) {
+    return { ok: false, error: "You don't have permission to create accounts." }
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supabase = session.supabase as any
+  const orgId = session.profile.org_id
+
+  try {
+    // Load lead
+    const { data: lead, error: leadErr } = await supabase
+      .from("leads")
+      .select("*")
+      .eq("id", input.leadId)
+      .eq("org_id", orgId)
+      .single()
+    if (leadErr || !lead) return { ok: false, error: "Lead not found." }
+    if (lead.converted_at) return { ok: false, error: "This lead has already been converted." }
+
+    const leadConfig = getEntity("leads")
+    const accountConfig = getEntity("accounts")
+    const contactConfig = getEntity("contacts")
+    const oppConfig = getEntity("opportunities")
+
+    let accountId = input.accountId ?? null
+
+    // Get or create account
+    if (!accountId) {
+      const mapped = leadConfig && accountConfig ? mapValues(lead, leadConfig, accountConfig) : {}
+      const company = String(lead.company || [lead.first_name, lead.last_name].filter(Boolean).join(" ") || "Converted Lead")
+      const rand = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+        ? crypto.randomUUID().slice(0, 6).toUpperCase()
+        : Math.random().toString(36).slice(2, 8).toUpperCase()
+      const accountNo = `ACC-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${rand}`
+      const accountPayload: Record<string, unknown> = {
+        ...mapped,
+        ...(input.accountOverrides || {}),
+        org_id: orgId,
+        account_no: accountNo,
+        owner_id: (input.accountOverrides?.owner_id as string) ?? (mapped.owner_id as string) ?? lead.owner_id ?? null,
+      }
+      // Don't copy lead source_id into account (different reference tables)
+      delete accountPayload.source_id
+      if (!accountPayload.name) accountPayload.name = company
+      if (!("legal_name" in accountPayload) || !accountPayload.legal_name) accountPayload.legal_name = String(accountPayload.name || company)
+      const { data: acc, error: accErr } = await supabase
+        .from("accounts")
+        .insert(accountPayload)
+        .select("id")
+        .single()
+      if (accErr) return { ok: false, error: accErr.message }
+      accountId = String(acc.id)
+    } else {
+      // Verify existing account belongs to org
+      const { data: existingAcc, error: accCheckErr } = await supabase
+        .from("accounts")
+        .select("id")
+        .eq("id", accountId)
+        .eq("org_id", orgId)
+        .single()
+      if (accCheckErr || !existingAcc) return { ok: false, error: "Selected account not found." }
+    }
+
+    // Create contact from lead (dynamic mapping)
+    const mappedContact = leadConfig && contactConfig ? mapValues(lead, leadConfig, contactConfig) : {}
+    const contactPayload: Record<string, unknown> = {
+      ...mappedContact,
+      ...(input.contactOverrides || {}),
+      org_id: orgId,
+      account_id: accountId,
+      is_primary: false,
+    }
+    if (!contactPayload.first_name) contactPayload.first_name = String((input.contactOverrides?.first_name as string) || lead.first_name || "Unknown")
+    if (!contactPayload.last_name && lead.last_name) contactPayload.last_name = lead.last_name
+    const { error: contactErr } = await supabase.from("contacts").insert(contactPayload)
+    if (contactErr) return { ok: false, error: contactErr.message }
+
+    // Optionally create opportunity
+    if (input.createOpportunity) {
+      if (!session.can("opportunities", "create")) {
+        return { ok: false, error: "You don't have permission to create opportunities." }
+      }
+      const { data: stages } = await supabase
+        .from("opportunity_stages")
+        .select("id")
+        .eq("org_id", orgId)
+        .order("sort_order", { ascending: true })
+        .limit(1)
+      const stageId = stages?.[0]?.id
+      if (!stageId) return { ok: false, error: "No opportunity stages configured." }
+      const mappedOpp = leadConfig && oppConfig ? mapValues(lead, leadConfig, oppConfig) : {}
+      const oppName = input.opportunityName?.trim() || String(mappedOpp.opportunity_name || mappedOpp.name || `${String(lead.company || lead.first_name || "Lead")} Opportunity`)
+      const oppPayload: Record<string, unknown> = {
+        ...mappedOpp,
+        org_id: orgId,
+        account_id: accountId,
+        opportunity_name: oppName,
+        stage_id: stageId,
+        owner_id: (mappedOpp.owner_id as string) ?? lead.owner_id ?? null,
+        source_id: (mappedOpp.source_id as string) ?? lead.source_id ?? null,
+        amount: mappedOpp.amount ?? 0,
+      }
+      const { error: oppErr } = await supabase.from("opportunities").insert(oppPayload)
+      if (oppErr) return { ok: false, error: oppErr.message }
+    }
+
+    // Find CONV stage for leads
+    const { data: leadStages } = await supabase
+      .from("lead_stages")
+      .select("id, code")
+      .eq("org_id", orgId)
+    const convStage = (leadStages ?? []).find((s: any) => String(s.code || "").toUpperCase() === "CONV")
+
+    // Update lead as converted
+    const updatePayload: any = {
+      converted_at: new Date().toISOString(),
+      converted_account_id: accountId,
+      updated_at: new Date().toISOString(),
+    }
+    if (convStage?.id) updatePayload.stage_id = convStage.id
+
+    const { error: updErr } = await supabase
+      .from("leads")
+      .update(updatePayload)
+      .eq("id", input.leadId)
+      .eq("org_id", orgId)
+    if (updErr) return { ok: false, error: updErr.message }
+
+    await session.supabase.rpc("log_audit", {
+      p_module: "leads",
+      p_entity: "leads",
+      p_entity_id: input.leadId,
+      p_action: "update",
+      p_changes: { converted: true, account_id: accountId },
+    })
+
+    revalidatePath("/leads")
+    if (input.createOpportunity) revalidatePath("/opportunities")
+    return { ok: true, accountId }
+  } catch (caught) {
+    return { ok: false, error: caught instanceof Error ? caught.message : "Could not convert lead." }
   }
 }
