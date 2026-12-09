@@ -109,6 +109,7 @@ export function EntityForm({
               value={value}
               bucket={field.storageBucket ?? "attachments"}
               entityKey={config.key}
+              accept={field.accept}
               onChange={(next) => onChange(field.name, next)}
             />
           )

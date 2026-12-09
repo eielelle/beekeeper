@@ -22,6 +22,7 @@ const hiddenFields: Record<string, string[]> = {
   leads: ["converted_account_id", "converted_at"],
   // Hidden temporarily; contacts are created from the account form for now.
   contacts: ["account_id"],
+  outlets: ["visit_frequency", "status"],
 }
 
 /**
@@ -135,6 +136,12 @@ const fieldOverrides: Record<string, Record<string, Partial<FieldDef>>> = {
       label: "Territory",
       type: "relation",
       relation: { table: "territories", field: "id", labelField: "name" },
+    },
+    photos: {
+      label: "Photos",
+      type: "attachments",
+      storageBucket: "attachments",
+      accept: "image/*",
     },
   },
   accounts: {
@@ -816,9 +823,22 @@ export const entities: Record<string, EntityConfig> = Object.fromEntries(
   [...Object.entries(generatedEntities), ...Object.entries(manualEntities)].map(
     ([key, config]) => {
     const hidden = [...(hiddenFields._all ?? []), ...(hiddenFields[key] ?? [])]
-    const fields = config.fields
+    let fields = config.fields
       .filter((field) => !hidden.includes(field.name))
       .map((field) => ({ ...field, ...(fieldOverrides[key]?.[field.name] ?? {}) }))
+    if (key === "outlets") {
+      const idx = fields.findIndex((f) => f.name === "outlet_type_id")
+      if (idx >= 0) {
+        const [f] = fields.splice(idx, 1)
+        const nameIdx = fields.findIndex((x) => x.name === "name")
+        fields.splice(nameIdx >= 0 ? nameIdx + 1 : 1, 0, f)
+      }
+      const photosIdx = fields.findIndex((f) => f.name === "photos")
+      if (photosIdx >= 0 && photosIdx !== fields.length - 1) {
+        const [photosField] = fields.splice(photosIdx, 1)
+        fields.push(photosField)
+      }
+    }
 
     const preferred = displayColumns[key]
     const columns = preferred
