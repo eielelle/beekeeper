@@ -477,15 +477,6 @@ export function AppNav({
                     <ul className="space-y-px">
                       <li>
                         <Link
-                          href="/accounts/dashboard"
-                          onClick={onNavigate}
-                          className={subItemClass(pathname === "/accounts/dashboard")}
-                        >
-                          <span className="truncate">Dashboard</span>
-                        </Link>
-                      </li>
-                      <li>
-                        <Link
                           href="/accounts"
                           onClick={onNavigate}
                           className={subItemClass(pathname === "/accounts")}

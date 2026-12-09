@@ -187,7 +187,7 @@ export default async function ModulePage({
         </div>
       ) : null}
 
-      {configs.length > 1 ? (
+      {configs.length > 1 && slug !== "accounts" ? (
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b">
           {configs.map((item) => {
             const active = item.key === config.key
