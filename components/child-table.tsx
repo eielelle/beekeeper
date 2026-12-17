@@ -224,7 +224,7 @@ export function ChildTable({
               setValues((current) => ({ ...current, [name]: value }))
             }
           />
-          <DrawerFooter className="p-0">
+          <DrawerFooter className="p-0 pt-4">
             <Button variant="outline" size="sm" onClick={() => setFormOpen(false)}>
               Cancel
             </Button>
@@ -242,7 +242,7 @@ export function ChildTable({
             <DrawerTitle>Delete this {config.singular.toLowerCase()}?</DrawerTitle>
             <DrawerDescription>This cannot be undone.</DrawerDescription>
           </DrawerHeader>
-          <DrawerFooter className="p-0">
+          <DrawerFooter className="p-0 pt-4">
             <Button variant="outline" size="sm" onClick={() => setDeleting(null)}>
               Cancel
             </Button>
