@@ -2238,6 +2238,12 @@ export const generatedEntities: Record<string, EntityConfig> = {
         "required": false
       },
       {
+        "name": "account_group_id",
+        "label": "Account Group Id",
+        "type": "text",
+        "required": false
+      },
+      {
         "name": "account_site",
         "label": "Account Site",
         "type": "text",
@@ -6733,6 +6739,18 @@ export const generatedEntities: Record<string, EntityConfig> = {
         "notNull": true
       },
       {
+        "name": "description",
+        "label": "Description",
+        "type": "textarea",
+        "required": false
+      },
+      {
+        "name": "category",
+        "label": "Category",
+        "type": "text",
+        "required": false
+      },
+      {
         "name": "form_type",
         "label": "Form Type",
         "type": "text",
@@ -6752,16 +6770,30 @@ export const generatedEntities: Record<string, EntityConfig> = {
         "type": "json",
         "required": true,
         "notNull": true
+      },
+      {
+        "name": "created_by",
+        "label": "Created By",
+        "type": "relation",
+        "required": false,
+        "relation": {
+          "table": "users",
+          "field": "id",
+          "labelField": "full_name"
+        }
       }
     ],
     "columns": [
       "name",
+      "category",
       "form_type",
       "version",
-      "schema"
+      "status"
     ],
     "searchColumns": [
       "name",
+      "description",
+      "category",
       "form_type"
     ],
     "defaultOrder": "created_at",

@@ -485,6 +485,15 @@ export function AppNav({
                         </Link>
                       </li>
                       <li>
+                        <Link
+                          href="/accounts/account-groups"
+                          onClick={onNavigate}
+                          className={subItemClass(pathname === "/accounts/account-groups")}
+                        >
+                          <span className="truncate">Account Groups</span>
+                        </Link>
+                      </li>
+                      <li>
                         <button
                           type="button"
                           onClick={() => setAccountsConfigOpen((value) => !value)}

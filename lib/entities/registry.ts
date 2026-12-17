@@ -162,6 +162,11 @@ const fieldOverrides: Record<string, Record<string, Partial<FieldDef>>> = {
       type: "relation",
       relation: { table: "accounts", field: "id", labelField: "name" },
     },
+    account_group_id: {
+      label: "Account Group",
+      type: "relation",
+      relation: { table: "account_groups", field: "id", labelField: "name" },
+    },
     rating: {
       type: "select",
       options: [
@@ -462,6 +467,23 @@ const manualEntities: Record<string, EntityConfig> = {
     columns: ["code", "name", "description", "sort_order", "status"],
     searchColumns: ["code", "name"],
     defaultOrder: "sort_order",
+    readOnly: false,
+    tenantScoped: true,
+  },
+  account_groups: {
+    key: "account_groups",
+    module: "accounts",
+    title: "Account Groups",
+    singular: "Account Group",
+    table: "account_groups",
+    fields: [
+      { name: "code", label: "Code", type: "text", required: true, notNull: true },
+      { name: "name", label: "Name", type: "text", required: true, notNull: true },
+      { name: "description", label: "Description", type: "textarea", required: false },
+    ],
+    columns: ["code", "name", "description"],
+    searchColumns: ["code", "name"],
+    defaultOrder: "created_at",
     readOnly: false,
     tenantScoped: true,
   },

@@ -356,6 +356,7 @@ export type Database = {
       account_type_id: string | null
       source_id: string | null
       parent_account_id: string | null
+      account_group_id: string | null
       account_site: string | null
       website: string | null
       is_partner: boolean | null
@@ -958,10 +959,13 @@ export type Database = {
       id: string
       org_id: string
       name: string
+      description: string | null
+      category: string | null
       form_type: string | null
       version: number
       status: string
       schema: Json
+      created_by: string | null
       created_at: string
       updated_at: string
     }>
@@ -1226,6 +1230,15 @@ export type Database = {
       description: string | null
       sort_order: number
       status: string
+      created_at: string
+      updated_at: string
+    }>
+    account_groups: Table<{
+      id: string
+      org_id: string
+      code: string
+      name: string
+      description: string | null
       created_at: string
       updated_at: string
     }>
