@@ -56,21 +56,21 @@ async function countTable(
 }
 
 function fmtDate(v: string | null | undefined) {
-  if (!v) return "—"
+  if (!v) return "-"
   const d = new Date(v)
   if (Number.isNaN(d.getTime())) return String(v)
   return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })
 }
 function fmtDateTime(v: string | null | undefined) {
-  if (!v) return "—"
+  if (!v) return "-"
   const d = new Date(v)
   if (Number.isNaN(d.getTime())) return String(v)
   return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
 }
 function duration(start?: string | null, end?: string | null) {
-  if (!start || !end) return "—"
+  if (!start || !end) return "-"
   const ms = new Date(end).getTime() - new Date(start).getTime()
-  if (!isFinite(ms) || ms < 0) return "—"
+  if (!isFinite(ms) || ms < 0) return "-"
   const mins = Math.round(ms / 60000)
   if (mins < 60) return `${mins}m`
   return `${Math.floor(mins / 60)}h ${mins % 60}m`
@@ -214,8 +214,8 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
     return {
       id: String(r.id),
       name: String(r.name ?? ""),
-      employee: empName.get(String(r.employee_id)) ?? "—",
-      dayOfWeek: r.day_of_week == null ? "—" : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][Number(r.day_of_week)] ?? String(r.day_of_week),
+      employee: empName.get(String(r.employee_id)) ?? "-",
+      dayOfWeek: r.day_of_week == null ? "-" : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][Number(r.day_of_week)] ?? String(r.day_of_week),
       stops: stops.length || outletIds.size,
       completed: completedStops,
       remaining: Math.max(0, (stops.length || outletIds.size) - completedStops),
@@ -295,12 +295,12 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-sm font-medium">{empName.get(String(e.id))}</p>
-                      <p className="text-xs text-muted-foreground">{String(e.employee_no ?? "—")} · {e.territory_id ? territoryName.get(String(e.territory_id)) ?? "—" : "No territory"}</p>
+                      <p className="text-xs text-muted-foreground">{String(e.employee_no ?? "-")} · {e.territory_id ? territoryName.get(String(e.territory_id)) ?? "-" : "No territory"}</p>
                     </div>
                     <Badge variant="outline" className={coords ? "bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : ""}>{coords ? "Located" : "No ping"}</Badge>
                   </div>
-                  <p className="mt-2 text-[11px] text-muted-foreground">Last update: {p?.recorded_at ? fmtDateTime(String(p.recorded_at)) : "—"}</p>
-                  <p className="text-[11px] text-muted-foreground">Accuracy: {p?.accuracy_m ?? "—"} {p?.is_mock ? "· Mock" : ""}</p>
+                  <p className="mt-2 text-[11px] text-muted-foreground">Last update: {p?.recorded_at ? fmtDateTime(String(p.recorded_at)) : "-"}</p>
+                  <p className="text-[11px] text-muted-foreground">Accuracy: {p?.accuracy_m ?? "-"} {p?.is_mock ? "· Mock" : ""}</p>
                 </div>
               )
             })}
@@ -321,11 +321,11 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
               <tbody>
                 {outletRows.length === 0 ? <tr><td colSpan={5} className="py-6 text-center text-muted-foreground">No outlets found.</td></tr> : outletRows.map((o: any) => (
                   <tr key={String(o.id)} className="border-b last:border-0">
-                    <td className="py-2.5 pr-3 text-muted-foreground">{String(o.outlet_code ?? "—")}</td>
-                    <td className="py-2.5 pr-3 font-medium">{String(o.name ?? "—")}</td>
-                    <td className="py-2.5 pr-3 text-muted-foreground">{o.territory_id ? territoryName.get(String(o.territory_id)) ?? "—" : "—"}</td>
-                    <td className="py-2.5 pr-3 text-muted-foreground max-w-[220px] truncate">{String(o.address ?? "—")}</td>
-                    <td className="py-2.5"><Badge variant="outline" className="capitalize">{String(o.status ?? "—")}</Badge></td>
+                    <td className="py-2.5 pr-3 text-muted-foreground">{String(o.outlet_code ?? "-")}</td>
+                    <td className="py-2.5 pr-3 font-medium">{String(o.name ?? "-")}</td>
+                    <td className="py-2.5 pr-3 text-muted-foreground">{o.territory_id ? territoryName.get(String(o.territory_id)) ?? "-" : "-"}</td>
+                    <td className="py-2.5 pr-3 text-muted-foreground max-w-[220px] truncate">{String(o.address ?? "-")}</td>
+                    <td className="py-2.5"><Badge variant="outline" className="capitalize">{String(o.status ?? "-")}</Badge></td>
                   </tr>
                 ))}
               </tbody>
@@ -345,12 +345,12 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
               <tbody>
                 {visitsFiltered.length === 0 ? <tr><td colSpan={6} className="py-6 text-center text-muted-foreground">No visits for selected filters.</td></tr> : visitsFiltered.slice(0, 10).map((v: any) => (
                   <tr key={String(v.id)} className="border-b last:border-0">
-                    <td className="py-2.5 pr-3 font-medium">{empName.get(String(v.employee_id)) ?? "—"}</td>
-                    <td className="py-2.5 pr-3 text-muted-foreground">{outletName.get(String(v.outlet_id)) ?? "—"}</td>
+                    <td className="py-2.5 pr-3 font-medium">{empName.get(String(v.employee_id)) ?? "-"}</td>
+                    <td className="py-2.5 pr-3 text-muted-foreground">{outletName.get(String(v.outlet_id)) ?? "-"}</td>
                     <td className="py-2.5 pr-3 text-muted-foreground">{fmtDateTime(v.check_in_at)}</td>
                     <td className="py-2.5 pr-3 text-muted-foreground">{fmtDateTime(v.check_out_at)}</td>
                     <td className="py-2.5 pr-3 text-muted-foreground">{duration(v.check_in_at, v.check_out_at)}</td>
-                    <td className="py-2.5"><Badge variant="outline" className="capitalize">{String(v.status ?? "—").replace("_", " ")}</Badge></td>
+                    <td className="py-2.5"><Badge variant="outline" className="capitalize">{String(v.status ?? "-").replace("_", " ")}</Badge></td>
                   </tr>
                 ))}
               </tbody>

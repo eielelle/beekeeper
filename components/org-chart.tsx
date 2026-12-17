@@ -144,7 +144,7 @@ function buildTree(
                 name: "Unassigned",
                 title: "No department",
                 subtitle: `${unassigned.length} ${unassigned.length === 1 ? "employee" : "employees"}`,
-                initials: "—",
+                initials: "-",
                 accentColor: "#64748b",
               },
               children: unassigned.map(employeeNode),

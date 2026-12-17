@@ -20,7 +20,7 @@ type LeaveRow = {
 }
 
 function fmtDate(v: string | null | undefined) {
-  if (!v) return "—"
+  if (!v) return "-"
   const d = new Date(v)
   if (Number.isNaN(d.getTime())) return String(v)
   return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })
@@ -105,9 +105,9 @@ export function MyLeavesClient({ leaveTypes, leaves, typeName }: { leaveTypes: L
                     <td className="py-3 pr-4 font-medium">{typeName[l.leave_type_id] ?? "Leave"}</td>
                     <td className="py-3 pr-4 text-muted-foreground">{fmtDate(l.start_date)}</td>
                     <td className="py-3 pr-4 text-muted-foreground">{fmtDate(l.end_date)}</td>
-                    <td className="py-3 pr-4 tabular-nums">{l.days ?? "—"}</td>
+                    <td className="py-3 pr-4 tabular-nums">{l.days ?? "-"}</td>
                     <td className="py-3 pr-4"><Badge variant="outline" className="capitalize">{String(l.status ?? "pending")}</Badge></td>
-                    <td className="py-3 text-muted-foreground">{l.reason || "—"}</td>
+                    <td className="py-3 text-muted-foreground">{l.reason || "-"}</td>
                   </tr>
                 ))}
               </tbody>

@@ -55,7 +55,7 @@ export function MasterDataSelect({
         disabled={disabled}
         className="h-8 w-full min-w-0 rounded-none border border-input bg-transparent px-2 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring dark:bg-input/30"
       >
-        <option value="">— None —</option>
+        <option value="">- None -</option>
         {missing ? <option value={value}>{value}</option> : null}
         {options.map((option) => (
           <option key={option.value} value={option.value}>

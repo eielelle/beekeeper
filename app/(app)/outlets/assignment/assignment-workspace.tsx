@@ -68,7 +68,7 @@ function OutletRow({
         </div>
       </div>
       <Badge variant="outline" className="shrink-0 capitalize">
-        {outlet.status || "—"}
+        {outlet.status || "-"}
       </Badge>
     </label>
   )
@@ -352,15 +352,15 @@ export function AssignmentWorkspace() {
                 </div>
                 <div>
                   <div className="text-[11px] text-muted-foreground">Position / Designation</div>
-                  <div className="text-xs font-medium">{selectedEmployee.position_title || "—"}</div>
+                  <div className="text-xs font-medium">{selectedEmployee.position_title || "-"}</div>
                 </div>
                 <div>
                   <div className="text-[11px] text-muted-foreground">Department</div>
-                  <div className="text-xs font-medium">{selectedEmployee.department_name || "—"}</div>
+                  <div className="text-xs font-medium">{selectedEmployee.department_name || "-"}</div>
                 </div>
                 <div>
                   <div className="text-[11px] text-muted-foreground">Employment Status</div>
-                  <div className="text-xs font-medium capitalize">{selectedEmployee.status || "—"}</div>
+                  <div className="text-xs font-medium capitalize">{selectedEmployee.status || "-"}</div>
                 </div>
               </div>
               <Button variant="outline" size="sm" onClick={() => { setEmployeeSearchOpen(true); setEmployeeQuery("") }}>
@@ -523,7 +523,7 @@ export function AssignmentWorkspace() {
             <DialogDescription>Review the changes before saving.</DialogDescription>
           </DialogHeader>
           <div className="space-y-2 text-xs">
-            <div className="flex justify-between"><span className="text-muted-foreground">Employee</span><span className="font-medium">{selectedEmployee ? fullName(selectedEmployee) : "—"}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Employee</span><span className="font-medium">{selectedEmployee ? fullName(selectedEmployee) : "-"}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Outlets to add</span><span className="font-medium">{addedIds.length}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">Outlets to remove</span><span className="font-medium">{removedIds.length}</span></div>
             <div className="flex justify-between border-t pt-2"><span className="text-muted-foreground">Final assigned outlets</span><span className="font-medium">{draftAssigned.size}</span></div>

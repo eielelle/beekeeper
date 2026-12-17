@@ -138,7 +138,7 @@ export function RolePermissionsEditor({
                   const permission = permissions.find(
                     (item) => item.module === moduleName && item.action === action,
                   )
-                  if (!permission) return <td key={action} className="px-3 py-2 text-center text-muted-foreground">—</td>
+                  if (!permission) return <td key={action} className="px-3 py-2 text-center text-muted-foreground">-</td>
                   return (
                     <td key={action} className="px-3 py-2 text-center">
                       <input

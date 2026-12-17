@@ -44,7 +44,7 @@ export default async function EntityDetailPage({
         {config.columns.map((column) => (
           <div key={column} className="grid grid-cols-[130px_1fr] gap-2 text-xs">
             <dt className="text-muted-foreground">{column.replace(/_/g, " ")}</dt>
-            <dd className="font-medium">{String(row[column] ?? "—")}</dd>
+            <dd className="font-medium">{String(row[column] ?? "-")}</dd>
           </div>
         ))}
       </dl>

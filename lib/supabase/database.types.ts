@@ -419,6 +419,8 @@ export type Database = {
       location: unknown | null
       converted_account_id: string | null
       converted_at: string | null
+      converted_opportunity_id: string | null
+      converted_contact_id: string | null
       created_at: string
       updated_at: string
       stage_id: string | null

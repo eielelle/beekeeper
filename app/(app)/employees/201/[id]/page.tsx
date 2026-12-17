@@ -10,7 +10,7 @@ import { getEntity } from "@/lib/entities/registry"
 export const metadata: Metadata = { title: "Employee 201 File" }
 
 function displayValue(raw: unknown) {
-  if (raw === null || raw === undefined || raw === "") return "—"
+  if (raw === null || raw === undefined || raw === "") return "-"
   if (typeof raw === "boolean") return raw ? "Yes" : "No"
   if (typeof raw === "object") return JSON.stringify(raw)
   return String(raw)

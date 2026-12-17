@@ -1,4 +1,4 @@
-"use server"
+﻿"use server"
 
 import { revalidatePath } from "next/cache"
 
@@ -14,6 +14,28 @@ import {
   validateRelations,
   validateValues,
 } from "@/lib/entities/server"
+async function resolveCurrentOwnerId(session: Awaited<ReturnType<typeof requireSession>>) {
+  if (!session.profile.org_id) {
+    console.log("[owner] no org_id on profile", { userId: session.user.id })
+    return null
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = session.supabase as any
+  const { data, error } = await db
+    .from("employees")
+    .select("id")
+    .eq("org_id", session.profile.org_id)
+    .eq("user_id", session.user.id)
+    .maybeSingle()
+  console.log("[owner] resolveCurrentOwnerId", {
+    userId: session.user.id,
+    orgId: session.profile.org_id,
+    employeeId: data?.id ?? null,
+    error: error?.message ?? null,
+  })
+  return data?.id ? String(data.id) : null
+}
+
 
 export async function fetchEntities(
   key: string,
@@ -54,6 +76,8 @@ export async function saveAccountWithContacts(
     const data = validateValues(config, values, true)
     await validateRelations(session, config, data)
     data.org_id = session.profile.org_id
+    const ownerId = await resolveCurrentOwnerId(session)
+    if (ownerId) data.owner_id = ownerId
 
     const { data: account, error: accountError } = await supabase
       .from("accounts")
@@ -75,6 +99,7 @@ export async function saveAccountWithContacts(
         email: contact.email.trim() || null,
         phone: contact.phone.trim() || null,
         is_primary: contact.is_primary,
+        ...(ownerId ? { owner_id: ownerId } : {}),
       }))
 
     if (rows.length) {
@@ -114,6 +139,27 @@ export async function fetchRelationOptions(key: string, fieldName: string) {
 export async function fetchNumberingPreviewsAction() {
   const session = await requireSession()
   return { previews: await getNumberingPreviews(session) }
+}
+
+export async function fetchCurrentOwnerIdAction() {
+  const session = await requireSession()
+  const ownerId = await resolveCurrentOwnerId(session)
+  let ownerLabel: string | null = null
+  if (ownerId && session.profile.org_id) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = session.supabase as any
+    const { data } = await db
+      .from("employees")
+      .select("id, first_name, last_name, email, employee_no")
+      .eq("id", ownerId)
+      .eq("org_id", session.profile.org_id)
+      .maybeSingle()
+    if (data) {
+      const name = [data.first_name, data.last_name].filter(Boolean).join(" ").trim()
+      ownerLabel = name || data.employee_no || data.email || ownerId
+    }
+  }
+  return { ownerId, ownerLabel }
 }
 
 export async function fetchMasterDataOptions(typeCode: string) {
@@ -291,6 +337,8 @@ export async function saveOrderWithItems(
     const data = validateValues(config, values, true)
     await validateRelations(session, config, data)
     data.org_id = session.profile.org_id
+    const ownerId = await resolveCurrentOwnerId(session)
+    if (ownerId) data.owner_id = ownerId
 
     const sanitizedItems = items.map((item) => {
       const quantity = Number(item.quantity) || 0
@@ -357,6 +405,122 @@ export async function saveOrderWithItems(
   }
 }
 
+export async function convertLeadEntityAction(input: {
+  leadId: string
+  target: "account" | "contact" | "opportunity"
+  values: Record<string, unknown>
+}) {
+  const session = await requireSession()
+  if (!session.can("leads", "update")) {
+    return { ok: false, error: "You don't have permission to convert leads." }
+  }
+  const targetConfigKey = input.target === "account" ? "accounts" : input.target === "contact" ? "contacts" : "opportunities"
+  const module = input.target === "account" ? "accounts" : input.target === "contact" ? "accounts" : "opportunities"
+  if (!session.can(module, "create")) {
+    return { ok: false, error: `You don't have permission to create ${input.target}s.` }
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supabase = session.supabase as any
+  const orgId = session.profile.org_id
+
+  try {
+    const { data: lead, error: leadErr } = await supabase
+      .from("leads")
+      .select("*")
+      .eq("id", input.leadId)
+      .eq("org_id", orgId)
+      .single()
+    if (leadErr || !lead) return { ok: false, error: "Lead not found." }
+
+    const config = getEntity(targetConfigKey)
+    if (!config) return { ok: false, error: "Unknown target." }
+    const data = validateValues(config, input.values, true)
+    await validateRelations(session, config, data)
+    data.org_id = orgId
+
+    if (input.target === "account") {
+      if (lead.converted_account_id) return { ok: false, error: "This lead already has a converted account." }
+      const ownerId = await resolveCurrentOwnerId(session)
+      if (ownerId) data.owner_id = ownerId
+      else if (!data.owner_id && lead.owner_id) data.owner_id = lead.owner_id
+      const { data: created, error } = await supabase.from("accounts").insert(data).select("id").single()
+      if (error) return { ok: false, error: error.message }
+      const { error: updErr } = await supabase.from("leads").update({
+        converted_at: lead.converted_at ?? new Date().toISOString(),
+        converted_account_id: created.id,
+        updated_at: new Date().toISOString(),
+      }).eq("id", input.leadId).eq("org_id", orgId)
+      if (updErr) return { ok: false, error: updErr.message }
+      await session.supabase.rpc("log_audit", { p_module: "leads", p_entity: "leads", p_entity_id: input.leadId, p_action: "update", p_changes: { converted_account_id: created.id } })
+      revalidatePath("/leads")
+      revalidatePath("/accounts")
+      return { ok: true, id: String(created.id) }
+    }
+
+    if (input.target === "contact") {
+      if (lead.converted_contact_id) return { ok: false, error: "This lead already has a converted contact." }
+      const ownerId = await resolveCurrentOwnerId(session)
+      if (ownerId) data.owner_id = ownerId
+      if (data.account_id) {
+        const { data: acc, error: accErr } = await supabase.from("accounts").select("id").eq("id", data.account_id).eq("org_id", orgId).single()
+        if (accErr || !acc) return { ok: false, error: "Selected account not found." }
+      }
+      const { data: created, error } = await supabase.from("contacts").insert(data).select("id").single()
+      if (error) return { ok: false, error: error.message }
+      const payload: Record<string, unknown> = {
+        converted_at: lead.converted_at ?? new Date().toISOString(),
+        converted_contact_id: created.id,
+        updated_at: new Date().toISOString(),
+      }
+      // If contact is linked to an account and lead has no converted account, don't overwrite converted_account_id.
+      let { error: updErr } = await supabase.from("leads").update(payload).eq("id", input.leadId).eq("org_id", orgId)
+      if (updErr && String(updErr.message || "").includes("converted_contact_id")) {
+        delete payload.converted_contact_id
+        ;({ error: updErr } = await supabase.from("leads").update(payload).eq("id", input.leadId).eq("org_id", orgId))
+      }
+      if (updErr) return { ok: false, error: updErr.message }
+      await session.supabase.rpc("log_audit", { p_module: "leads", p_entity: "leads", p_entity_id: input.leadId, p_action: "update", p_changes: { converted_contact_id: created.id } })
+      revalidatePath("/leads")
+      revalidatePath("/contacts")
+      return { ok: true, id: String(created.id) }
+    }
+
+    // opportunity
+    if (lead.converted_opportunity_id) return { ok: false, error: "This lead already has a converted opportunity." }
+    if (!data.account_id) return { ok: false, error: "Select an account for the opportunity." }
+    const { data: acc, error: accErr } = await supabase.from("accounts").select("id").eq("id", data.account_id).eq("org_id", orgId).single()
+    if (accErr || !acc) return { ok: false, error: "Selected account not found." }
+    if (!data.stage_id) {
+      const { data: stages } = await supabase.from("opportunity_stages").select("id").eq("org_id", orgId).order("sort_order", { ascending: true }).limit(1)
+      data.stage_id = stages?.[0]?.id
+    }
+    if (!data.stage_id) return { ok: false, error: "No opportunity stages configured." }
+    const ownerId = await resolveCurrentOwnerId(session)
+    if (ownerId) data.owner_id = ownerId
+    else if (!data.owner_id && lead.owner_id) data.owner_id = lead.owner_id
+    const { data: created, error } = await supabase.from("opportunities").insert(data).select("id").single()
+    if (error) return { ok: false, error: error.message }
+    const payload: Record<string, unknown> = {
+      converted_at: lead.converted_at ?? new Date().toISOString(),
+      converted_opportunity_id: created.id,
+      updated_at: new Date().toISOString(),
+    }
+    let { error: updErr } = await supabase.from("leads").update(payload).eq("id", input.leadId).eq("org_id", orgId)
+    if (updErr && String(updErr.message || "").includes("converted_opportunity_id")) {
+      delete payload.converted_opportunity_id
+      ;({ error: updErr } = await supabase.from("leads").update(payload).eq("id", input.leadId).eq("org_id", orgId))
+    }
+    if (updErr) return { ok: false, error: updErr.message }
+    await session.supabase.rpc("log_audit", { p_module: "leads", p_entity: "leads", p_entity_id: input.leadId, p_action: "update", p_changes: { converted_opportunity_id: created.id } })
+    revalidatePath("/leads")
+    revalidatePath("/opportunities")
+    return { ok: true, id: String(created.id) }
+  } catch (caught) {
+    return { ok: false, error: caught instanceof Error ? caught.message : "Could not convert lead." }
+  }
+}
+
 export async function convertLeadAction(input: {
   leadId: string
   accountId?: string | null
@@ -403,7 +567,7 @@ export async function convertLeadAction(input: {
         ...mapped,
         ...(input.accountOverrides || {}),
         org_id: orgId,
-        owner_id: (input.accountOverrides?.owner_id as string) ?? (mapped.owner_id as string) ?? lead.owner_id ?? null,
+        owner_id: (await resolveCurrentOwnerId(session)) ?? (input.accountOverrides?.owner_id as string) ?? (mapped.owner_id as string) ?? lead.owner_id ?? null,
       }
       // Don't copy lead source_id into account (different reference tables)
       delete accountPayload.source_id
@@ -441,6 +605,8 @@ export async function convertLeadAction(input: {
     const { error: contactErr } = await supabase.from("contacts").insert(contactPayload)
     if (contactErr) return { ok: false, error: contactErr.message }
 
+    let createdOpportunityId: string | null = null
+
     // Optionally create opportunity
     if (input.createOpportunity) {
       if (!session.can("opportunities", "create")) {
@@ -462,12 +628,17 @@ export async function convertLeadAction(input: {
         account_id: accountId,
         opportunity_name: oppName,
         stage_id: stageId,
-        owner_id: (mappedOpp.owner_id as string) ?? lead.owner_id ?? null,
+        owner_id: (await resolveCurrentOwnerId(session)) ?? (mappedOpp.owner_id as string) ?? lead.owner_id ?? null,
         source_id: (mappedOpp.source_id as string) ?? lead.source_id ?? null,
         amount: mappedOpp.amount ?? 0,
       }
-      const { error: oppErr } = await supabase.from("opportunities").insert(oppPayload)
+      const { data: opp, error: oppErr } = await supabase
+        .from("opportunities")
+        .insert(oppPayload)
+        .select("id")
+        .single()
       if (oppErr) return { ok: false, error: oppErr.message }
+      createdOpportunityId = String(opp.id)
     }
 
     // Find CONV stage for leads
@@ -483,13 +654,22 @@ export async function convertLeadAction(input: {
       converted_account_id: accountId,
       updated_at: new Date().toISOString(),
     }
+    if (createdOpportunityId) updatePayload.converted_opportunity_id = createdOpportunityId
     if (convStage?.id) updatePayload.stage_id = convStage.id
 
-    const { error: updErr } = await supabase
+    let { error: updErr } = await supabase
       .from("leads")
       .update(updatePayload)
       .eq("id", input.leadId)
       .eq("org_id", orgId)
+    if (updErr && createdOpportunityId && String(updErr.message || "").includes("converted_opportunity_id")) {
+      delete updatePayload.converted_opportunity_id
+      ;({ error: updErr } = await supabase
+        .from("leads")
+        .update(updatePayload)
+        .eq("id", input.leadId)
+        .eq("org_id", orgId))
+    }
     if (updErr) return { ok: false, error: updErr.message }
 
     await session.supabase.rpc("log_audit", {
@@ -507,3 +687,7 @@ export async function convertLeadAction(input: {
     return { ok: false, error: caught instanceof Error ? caught.message : "Could not convert lead." }
   }
 }
+
+
+
+

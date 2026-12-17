@@ -4,7 +4,8 @@ import * as React from "react"
 import { toast } from "sonner"
 import { LoaderCircleIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 
-import { EntityForm, initialFormValues } from "@/components/entity-form"
+import { EntityForm } from "@/components/entity-form"
+import { initialFormValues } from "@/lib/entities/initial-values"
 import { FormError } from "@/components/form-message"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,7 +26,7 @@ import { fieldDisplayLabel } from "@/lib/entities/format"
 import type { EntityConfig, EntityRow } from "@/lib/entities/types"
 
 function displayValue(value: unknown) {
-  if (value === null || value === undefined || value === "") return "—"
+  if (value === null || value === undefined || value === "") return "-"
   if (typeof value === "boolean") return value ? "Yes" : "No"
   if (typeof value === "object") return JSON.stringify(value)
   return String(value)

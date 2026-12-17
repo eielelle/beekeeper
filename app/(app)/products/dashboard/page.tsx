@@ -61,7 +61,7 @@ export default async function ProductDashboardPage() {
           >
             <p className="text-[11px] font-medium text-muted-foreground">{metric.label}</p>
             <p className="mt-3 text-2xl font-medium tracking-tight tabular-nums">
-              {metric.value ?? "—"}
+              {metric.value ?? "-"}
             </p>
           </Link>
         ))}

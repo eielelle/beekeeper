@@ -68,7 +68,7 @@ export default async function ApprovalsPage() {
                     {item.entity_type.replace(/_/g, " ")} · level {item.level}
                   </span>
                   <span className="text-[11px] text-muted-foreground">
-                    {item.status} · {item.acted_at ? new Date(item.acted_at).toLocaleString() : "—"}
+                    {item.status} · {item.acted_at ? new Date(item.acted_at).toLocaleString() : "-"}
                   </span>
                 </li>
               ))}

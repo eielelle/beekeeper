@@ -1,4 +1,4 @@
-"use server"
+﻿"use server"
 
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
@@ -38,7 +38,7 @@ export async function createOrganization(
   if (!CODE_PATTERN.test(code)) {
     return fieldError(
       "code",
-      "Use 2–16 uppercase letters, numbers or hyphens, starting with a letter or number.",
+      "Use 2â€“16 uppercase letters, numbers or hyphens, starting with a letter or number.",
     )
   }
   if (!timezone) {
@@ -81,6 +81,32 @@ export async function createOrganization(
 
   if (!error && organizationId) {
     await supabase.rpc("seed_standard_roles", { p_org: organizationId })
+
+    // Ensure the org creator has an employee record (used as default owner).
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = supabase as any
+    const { data: existingEmployee } = await db
+      .from("employees")
+      .select("id")
+      .eq("org_id", organizationId)
+      .eq("user_id", user.id)
+      .maybeSingle()
+
+    if (!existingEmployee?.id) {
+      const fullName = String(user.user_metadata?.full_name ?? user.email?.split("@")[0] ?? "Owner").trim()
+      const parts = fullName.split(/\s+/).filter(Boolean)
+      const firstName = parts[0] ?? "Owner"
+      const lastName = parts.slice(1).join(" ") || "User"
+      await db.from("employees").insert({
+        org_id: organizationId,
+        user_id: user.id,
+        employee_no: `EMP-${String(user.id).replace(/-/g, "").slice(0, 8).toUpperCase()}`,
+        first_name: firstName,
+        last_name: lastName,
+        email: user.email ?? null,
+        status: "active",
+      })
+    }
   }
 
   if (error) {
@@ -101,3 +127,4 @@ export async function createOrganization(
   revalidatePath("/", "layout")
   redirect("/dashboard")
 }
+
