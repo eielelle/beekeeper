@@ -456,6 +456,21 @@ async function attachCashAdvanceEmployeeDetails(
   })
 }
 
+async function attachLeadConversionStatus(
+  session: Session,
+  config: EntityConfig,
+  rows: EntityRow[],
+): Promise<EntityRow[]> {
+  if (config.table !== "leads" || rows.length === 0) return rows
+
+  return rows.map((row) => ({
+    ...row,
+    converted_account: Boolean(row.converted_account_id),
+    converted_contact: Boolean(row.converted_contact_id ?? row.converted_at),
+    converted_opportunity: Boolean(row.converted_opportunity_id),
+  }))
+}
+
 export async function getEntityRow(
   session: Session,
   key: string,
@@ -479,7 +494,8 @@ export async function getEntityRow(
 
   const related = await attachRelationLabels(session, config, [data as EntityRow])
   const withContacts = await attachAccountContactNumbers(session, config, related)
-  const [row] = await attachCashAdvanceEmployeeDetails(session, config, withContacts)
+  const withCashAdvance = await attachCashAdvanceEmployeeDetails(session, config, withContacts)
+  const [row] = await attachLeadConversionStatus(session, config, withCashAdvance)
   return { config, row: row ?? (data as EntityRow) }
 }
 
@@ -582,7 +598,8 @@ export async function listEntities(
 
   const related = await attachRelationLabels(session, config, (data ?? []) as EntityRow[])
   const withContacts = await attachAccountContactNumbers(session, config, related)
-  const rows = await attachCashAdvanceEmployeeDetails(session, config, withContacts)
+  const withCashAdvance = await attachCashAdvanceEmployeeDetails(session, config, withContacts)
+  const rows = await attachLeadConversionStatus(session, config, withCashAdvance)
   return { rows, total: count ?? 0 }
 }
 
@@ -655,6 +672,19 @@ export async function validateRelations(
   }
 }
 
+async function resolveCurrentOwnerId(session: Session) {
+  if (!session.profile.org_id) return null
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = session.supabase as any
+  const { data } = await db
+    .from("employees")
+    .select("id")
+    .eq("org_id", session.profile.org_id)
+    .eq("user_id", session.user.id)
+    .maybeSingle()
+  return data?.id ? String(data.id) : null
+}
+
 export async function saveEntity(
   session: Session,
   key: string,
@@ -677,6 +707,17 @@ export async function saveEntity(
 
     if (!id && config.tenantScoped) {
       data.org_id = session.profile.org_id
+    }
+
+    const hasOwner = config.fields.some((field) => field.name === "owner_id")
+    if (hasOwner) {
+      if (!id) {
+        const ownerId = await resolveCurrentOwnerId(session)
+        if (ownerId) data.owner_id = ownerId
+      } else {
+        // Owner is always the creator and cannot be changed.
+        delete data.owner_id
+      }
     }
 
     let savedId = id

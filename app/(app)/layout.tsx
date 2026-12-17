@@ -20,7 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-r bg-sidebar lg:flex">
         <AppSidebar
           organizationName={organization?.name ?? "Your organization"}
-          organizationCode={organization?.code ?? "—"}
+          organizationCode={organization?.code ?? "-"}
           organizationTimezone={organization?.timezone ?? "UTC"}
           allowedSlugs={allowedSlugs}
         />
@@ -29,7 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
           organizationName={organization?.name ?? "Your organization"}
-          organizationCode={organization?.code ?? "—"}
+          organizationCode={organization?.code ?? "-"}
           allowedSlugs={allowedSlugs}
           userName={name}
           userEmail={session.profile.email}

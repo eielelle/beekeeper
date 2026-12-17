@@ -24,9 +24,9 @@ type FormRow = {
 }
 
 function formatDate(value: string | null | undefined) {
-  if (!value) return "—"
+  if (!value) return "-"
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return "—"
+  if (Number.isNaN(date.getTime())) return "-"
   return date.toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
@@ -219,8 +219,8 @@ export default async function FormsDashboardPage() {
               <tbody>
                 {forms.map((form) => {
                   const submissions = submissionCounts.get(form.id) ?? 0
-                  const category = form.category || form.form_type || "—"
-                  const createdBy = form.created_by ? (creatorNames.get(form.created_by) ?? "Unknown user") : "—"
+                  const category = form.category || form.form_type || "-"
+                  const createdBy = form.created_by ? (creatorNames.get(form.created_by) ?? "Unknown user") : "-"
                   return (
                     <tr key={form.id} className="border-b last:border-b-0 hover:bg-muted/20">
                       <td className="px-4 py-3">
@@ -229,7 +229,7 @@ export default async function FormsDashboardPage() {
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
                         <div className="max-w-[280px] truncate" title={form.description || undefined}>
-                          {form.description || "—"}
+                          {form.description || "-"}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">{category}</td>
@@ -260,7 +260,7 @@ export default async function FormsDashboardPage() {
 
       <p className="mt-4 text-xs text-muted-foreground">
         Note: Duplicate action will be proposed as a separate approved change. Existing forms created before this
-        update may show “—” for Description or Created By until they are recreated/updated.
+        update may show “-” for Description or Created By until they are recreated/updated.
       </p>
     </div>
   )

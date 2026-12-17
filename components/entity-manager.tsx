@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
@@ -8,6 +8,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   ArrowUpDownIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -24,10 +25,12 @@ import {
   PlusIcon,
   SearchIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react"
 
 import { EmptyState } from "@/components/empty-state"
-import { EntityForm, initialFormValues } from "@/components/entity-form"
+import { EntityForm } from "@/components/entity-form"
+import { initialFormValues } from "@/lib/entities/initial-values"
 import { Field } from "@/components/form-field"
 import { FormError } from "@/components/form-message"
 import { Badge } from "@/components/ui/badge"
@@ -62,9 +65,10 @@ import {
 } from "@/components/ui/drawer"
 import { Input } from "@/components/ui/input"
 import {
-  convertLeadAction,
+  convertLeadEntityAction,
   deleteEntityAction,
   fetchEntities,
+  fetchCurrentOwnerIdAction,
   fetchMasterDataOptions,
   fetchNumberingPreviewsAction,
   fetchRelationOptions,
@@ -144,7 +148,7 @@ function groupAttendanceRows(rows: EntityRow[]): EntityRow[] {
 }
 
 function displayValue(value: unknown, field?: FieldDef) {
-  if (value === null || value === undefined || value === "") return "—"
+  if (value === null || value === undefined || value === "") return "-"
   if (field?.type === "checkbox") return value ? "Yes" : "No"
   if (field?.type === "select") {
     return (
@@ -187,7 +191,7 @@ function initials(value: string) {
       .filter(Boolean)
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase() ?? "")
-      .join("") || "—"
+      .join("") || "-"
   )
 }
 
@@ -277,6 +281,11 @@ function columnLabel(config: EntityConfig, column: string, field?: FieldDef) {
   if (config.key === "cash_advances" && (column === "department" || column === "position")) {
     return column === "department" ? "Department" : "Position"
   }
+  if (config.key === "leads") {
+    if (column === "converted_opportunity") return "Opportunity"
+    if (column === "converted_contact") return "Contact"
+    if (column === "converted_account") return "Account"
+  }
   return fieldDisplayLabel(field) || column
 }
 
@@ -291,11 +300,11 @@ function cellValue(
       .map((part) => String(part ?? "").trim())
       .filter(Boolean)
       .join(" ")
-    return name || "—"
+    return name || "-"
   }
   if (config.key === "attendances") {
     if (column === "direction") {
-      return row.direction === "out" ? "Time Out" : row.direction === "in" ? "Time In" : "—"
+      return row.direction === "out" ? "Time Out" : row.direction === "in" ? "Time In" : "-"
     }
     if (column === "time_in" || column === "time_out") {
       return displayValue(row[column], { name: column, label: column, type: "datetime" })
@@ -305,23 +314,23 @@ function cellValue(
       const names = [group?.in?.photo ?? row.photo_in, group?.out?.photo ?? row.photo_out]
         .filter((photo): photo is string => typeof photo === "string" && photo.length > 0)
         .map((photo) => photo.split("/").pop())
-      return names.length ? names.join(", ") : "—"
+      return names.length ? names.join(", ") : "-"
     }
   }
 
   const raw = row[column]
-  if (field?.type === "file") return raw ? String(raw).split("/").pop() || "—" : "—"
+  if (field?.type === "file") return raw ? String(raw).split("/").pop() || "-" : "-"
   if (field?.type === "attachments") {
     const paths = Array.isArray(raw) ? raw : []
-    return paths.length ? `${paths.length} file${paths.length === 1 ? "" : "s"}` : "—"
+    return paths.length ? `${paths.length} file${paths.length === 1 ? "" : "s"}` : "-"
   }
-  if (field?.type === "relation") return row.__labels?.[column] ?? "—"
+  if (field?.type === "relation") return row.__labels?.[column] ?? "-"
   if (
     column.endsWith("_id") &&
     typeof raw === "string" &&
     UUID_PATTERN.test(raw)
   ) {
-    return "—"
+    return "-"
   }
   return displayValue(raw, field)
 }
@@ -333,6 +342,7 @@ export function EntityManager({
   canCreate,
   canUpdate,
   canDelete,
+  currentOwnerId,
 }: {
   config: EntityConfig
   initialRows: EntityRow[]
@@ -340,6 +350,7 @@ export function EntityManager({
   canCreate: boolean
   canUpdate: boolean
   canDelete: boolean
+  currentOwnerId?: string | null
 }) {
   const [rows, setRows] = React.useState(initialRows)
   const [total, setTotal] = React.useState(initialTotal)
@@ -373,21 +384,17 @@ export function EntityManager({
   >(undefined)
   const [numberingPreviews, setNumberingPreviews] =
     React.useState<NumberingPreviews>({})
+  const [resolvedOwnerId, setResolvedOwnerId] = React.useState<string | null>(currentOwnerId ?? null)
+  const [resolvedOwnerLabel, setResolvedOwnerLabel] = React.useState<string | null>(null)
   const [relationOptions, setRelationOptions] = React.useState<
     Record<string, { value: string; label: string }[]>
   >({})
   const [deleting, setDeleting] = React.useState<EntityRow | null>(null)
-  const [converting, setConverting] = React.useState<EntityRow | null>(null)
-  const [convertCreatingOpp, setConvertCreatingOpp] = React.useState(false)
-  const [convertOppName, setConvertOppName] = React.useState("")
-  const [convertAccountName, setConvertAccountName] = React.useState("")
-  const [convertAccountWebsite, setConvertAccountWebsite] = React.useState("")
-  const [convertAccountIndustry, setConvertAccountIndustry] = React.useState("")
-  const [convertAccountDesc, setConvertAccountDesc] = React.useState("")
-  const [convertContactFirst, setConvertContactFirst] = React.useState("")
-  const [convertContactLast, setConvertContactLast] = React.useState("")
-  const [convertContactEmail, setConvertContactEmail] = React.useState("")
-  const [convertContactPhone, setConvertContactPhone] = React.useState("")
+  const [convertTarget, setConvertTarget] = React.useState<"account" | "contact" | "opportunity" | null>(null)
+  const [convertRow, setConvertRow] = React.useState<EntityRow | null>(null)
+  const [convertValues, setConvertValues] = React.useState<Record<string, unknown>>({})
+  const [convertRelationOptions, setConvertRelationOptions] = React.useState<Record<string, { value: string; label: string }[]>>({})
+  const [convertRelationLabels, setConvertRelationLabels] = React.useState<Record<string, string>>({})
   const [pending, startTransition] = React.useTransition()
   const router = useRouter()
   const formRequestRef = React.useRef(0)
@@ -461,21 +468,51 @@ export function EntityManager({
   }
 
   React.useEffect(() => {
-    if (!config.fields.some((field) => field.autoGenerated)) return
     let active = true
-    fetchNumberingPreviewsAction().then((result) => {
-      if (active) setNumberingPreviews(result.previews)
-    })
+    if (config.fields.some((field) => field.autoGenerated)) {
+      fetchNumberingPreviewsAction().then((result) => {
+        if (active) setNumberingPreviews(result.previews)
+      })
+    }
+    if (!currentOwnerId) {
+      fetchCurrentOwnerIdAction()
+        .then((result) => {
+          console.log("[owner] client received", result)
+          if (!active) return
+          setResolvedOwnerId(result.ownerId)
+          setResolvedOwnerLabel(result.ownerLabel ?? null)
+          if (result.ownerId) {
+            setValues((current) =>
+              current && !current.owner_id ? { ...current, owner_id: result.ownerId as string } : current,
+            )
+            setConvertValues((current) =>
+              current && !current.owner_id ? { ...current, owner_id: result.ownerId as string } : current,
+            )
+          }
+          if (result.ownerLabel) {
+            setFormRelationLabels((current) => ({ ...(current ?? {}), owner_id: result.ownerLabel as string }))
+            setConvertRelationLabels((current) => ({ ...(current ?? {}), owner_id: result.ownerLabel as string }))
+          }
+        })
+        .catch((err) => console.error("[owner] client fetch failed", err))
+    }
     return () => {
       active = false
     }
-  }, [config])
+  }, [config, currentOwnerId])
 
   function openForm(row: EntityRow | null) {
     const requestId = ++formRequestRef.current
     setEditing(row)
     setFormRelationLabels(row?.__labels)
-    setValues(initialFormValues(config, row, numberingPreviews))
+    const initial = initialFormValues(config, row, numberingPreviews)
+    if (!row && resolvedOwnerId && config.fields.some((field) => field.name === "owner_id")) {
+      initial.owner_id = resolvedOwnerId
+      if (resolvedOwnerLabel) {
+        setFormRelationLabels((current) => ({ ...(current ?? {}), owner_id: resolvedOwnerLabel }))
+      }
+    }
+    setValues(initial)
     setError(null)
 
     const relationFields = config.fields.filter(
@@ -540,6 +577,12 @@ export function EntityManager({
     setEditing(null)
     setFormRelationLabels(row.__labels)
     const next = initialFormValues(config, row, numberingPreviews)
+    if (resolvedOwnerId && config.fields.some((field) => field.name === "owner_id")) {
+      next.owner_id = resolvedOwnerId
+      if (resolvedOwnerLabel) {
+        setFormRelationLabels((current) => ({ ...(current ?? {}), owner_id: resolvedOwnerLabel }))
+      }
+    }
     for (const field of config.fields) {
       if (!field.autoGenerated) continue
       const preview = numberingPreviewFor(numberingPreviews, config.table, field.name)
@@ -606,33 +649,91 @@ export function EntityManager({
 
   function openConvertDialog(
     row: EntityRow,
-    options?: { createOpportunity?: boolean },
+    target: "account" | "contact" | "opportunity",
   ) {
-    setConvertCreatingOpp(Boolean(options?.createOpportunity))
-    setConvertOppName("")
     const leadConfig = getEntity("leads")
-    const accountConfig = getEntity("accounts")
-    const contactConfig = getEntity("contacts")
-    const mappedAcc =
-      leadConfig && accountConfig
-        ? mapValues(row as Record<string, unknown>, leadConfig, accountConfig)
-        : {}
-    const mappedCon =
-      leadConfig && contactConfig
-        ? mapValues(row as Record<string, unknown>, leadConfig, contactConfig)
-        : {}
-    const company = String(
-      row.company || [row.first_name, row.last_name].filter(Boolean).join(" ") || "",
-    )
-    setConvertAccountName(String(mappedAcc.name || company || ""))
-    setConvertAccountWebsite(String(mappedAcc.website || ""))
-    setConvertAccountIndustry(String(mappedAcc.industry || ""))
-    setConvertAccountDesc(String(mappedAcc.description || ""))
-    setConvertContactFirst(String(mappedCon.first_name || row.first_name || ""))
-    setConvertContactLast(String(mappedCon.last_name || row.last_name || ""))
-    setConvertContactEmail(String(mappedCon.email || row.email || ""))
-    setConvertContactPhone(String(mappedCon.phone || row.phone || ""))
-    setConverting(row)
+    const targetKey = target === "account" ? "accounts" : target === "contact" ? "contacts" : "opportunities"
+    const targetConfig = getEntity(targetKey)
+    if (!leadConfig || !targetConfig) return
+
+    const mapped = mapValues(row as Record<string, unknown>, leadConfig, targetConfig)
+    const initial = initialFormValues(targetConfig, null, numberingPreviews)
+    const nextValues: Record<string, unknown> = { ...initial }
+
+    for (const field of targetConfig.fields) {
+      if (field.readOnly || field.autoGenerated) continue
+      const mappedValue = mapped[field.name]
+      if (mappedValue !== undefined && mappedValue !== null && mappedValue !== "") {
+        nextValues[field.name] = String(mappedValue)
+      }
+    }
+
+    if (target === "account") {
+      const company = String(row.company || [row.first_name, row.last_name].filter(Boolean).join(" ") || "")
+      if (!nextValues.name) nextValues.name = company
+      if (!nextValues.legal_name) nextValues.legal_name = String(nextValues.name || company)
+      if (currentOwnerId && targetConfig.fields.some((field) => field.name === "owner_id")) nextValues.owner_id = resolvedOwnerId
+      else if (!nextValues.owner_id && row.owner_id) nextValues.owner_id = String(row.owner_id)
+    }
+    if (target === "contact") {
+      if (!nextValues.first_name && row.first_name) nextValues.first_name = String(row.first_name)
+      if (!nextValues.last_name && row.last_name) nextValues.last_name = String(row.last_name)
+      if (!nextValues.email && row.email) nextValues.email = String(row.email)
+      if (!nextValues.phone && row.phone) nextValues.phone = String(row.phone)
+      if (row.converted_account_id && !nextValues.account_id) nextValues.account_id = String(row.converted_account_id)
+    }
+    if (target === "opportunity") {
+      const company = String(row.company || [row.first_name, row.last_name].filter(Boolean).join(" ") || "Lead")
+      if (!nextValues.opportunity_name) nextValues.opportunity_name = company + " Opportunity"
+      if (!nextValues.account_id && row.converted_account_id) nextValues.account_id = String(row.converted_account_id)
+      if (currentOwnerId && targetConfig.fields.some((field) => field.name === "owner_id")) nextValues.owner_id = resolvedOwnerId
+      else if (!nextValues.owner_id && row.owner_id) nextValues.owner_id = String(row.owner_id)
+      if (!nextValues.source_id && row.source_id) nextValues.source_id = String(row.source_id)
+    }
+
+    if (currentOwnerId && targetConfig.fields.some((field) => field.name === "owner_id")) {
+      nextValues.owner_id = resolvedOwnerId
+    }
+
+    setConvertTarget(target)
+    setConvertRow(row)
+    setConvertValues(nextValues)
+    setConvertRelationOptions({})
+    setConvertRelationLabels((row.__labels as Record<string, string>) ?? {})
+    setError(null)
+
+    const relationFields = targetConfig.fields.filter((field) => field.type === "relation" && !field.searchable)
+    if (relationFields.length) {
+      startTransition(async () => {
+        toast.loading("Loading form options...", { id: "convert-options" })
+        const results = await Promise.all(relationFields.map((field) => fetchRelationOptions(targetKey, field.name)))
+        toast.dismiss("convert-options")
+        setConvertRelationOptions(Object.fromEntries(relationFields.map((field, index) => [field.name, results[index]?.options ?? []])))
+      })
+    }
+  }
+
+  function submitConvert() {
+    if (!convertRow?.id || !convertTarget) return
+    const label = convertTarget === "account" ? "Account" : convertTarget === "contact" ? "Contact" : "Opportunity"
+    startTransition(async () => {
+      toast.loading("Converting lead...", { id: "lead-convert" })
+      const result = await convertLeadEntityAction({
+        leadId: String(convertRow.id),
+        target: convertTarget,
+        values: convertValues,
+      })
+      toast.dismiss("lead-convert")
+      if (!result.ok) {
+        toast.error(result.error ?? "Could not convert lead.")
+        return
+      }
+      toast.success(label + " created from lead.")
+      setConvertTarget(null)
+      setConvertRow(null)
+      setConvertValues({})
+      refresh(page)
+    })
   }
 
   function save() {
@@ -676,49 +777,6 @@ export function EntityManager({
       }
       toast.success(`${config.singular} deleted.`)
       setDeleting(null)
-      refresh(page)
-    })
-  }
-
-  function convertLead() {
-    if (!converting?.id) return
-    startTransition(async () => {
-      toast.loading("Converting lead...", { id: "lead-convert" })
-      const result = await convertLeadAction({
-        leadId: String(converting.id),
-        accountId: null,
-        createOpportunity: convertCreatingOpp,
-        opportunityName: convertOppName || undefined,
-        accountOverrides: {
-          name: convertAccountName || undefined,
-          website: convertAccountWebsite || undefined,
-          industry: convertAccountIndustry || undefined,
-          description: convertAccountDesc || undefined,
-        },
-        contactOverrides: {
-          first_name: convertContactFirst || undefined,
-          last_name: convertContactLast || undefined,
-          email: convertContactEmail || undefined,
-          phone: convertContactPhone || undefined,
-        },
-      })
-      toast.dismiss("lead-convert")
-      if (!result.ok) {
-        toast.error(result.error ?? "Could not convert lead.")
-        return
-      }
-      toast.success("Lead converted successfully.")
-      setConverting(null)
-      setConvertCreatingOpp(false)
-      setConvertOppName("")
-      setConvertAccountName("")
-      setConvertAccountWebsite("")
-      setConvertAccountIndustry("")
-      setConvertAccountDesc("")
-      setConvertContactFirst("")
-      setConvertContactLast("")
-      setConvertContactEmail("")
-      setConvertContactPhone("")
       refresh(page)
     })
   }
@@ -892,7 +950,7 @@ export function EntityManager({
               column,
               config.fields.find((item) => item.name === column)
             )
-            return escape(value === "—" ? "" : value)
+            return escape(value === "-" ? "" : value)
           })
           .join(",")
       ),
@@ -1141,6 +1199,11 @@ export function EntityManager({
                       const text = String(value)
                       const withAvatar =
                         column === "full_name" || column === "manager_id"
+                      const isConversionColumn =
+                        config.key === "leads" &&
+                        (column === "converted_opportunity" ||
+                          column === "converted_contact" ||
+                          column === "converted_account")
 
                       return (
                         <td
@@ -1154,7 +1217,19 @@ export function EntityManager({
                                 : "bg-card group-hover:bg-muted/30")
                           )}
                         >
-                          {field?.name === "status" && value !== "—" ? (
+                          {isConversionColumn ? (
+                            row[column] ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-600" title="Converted">
+                                <CheckIcon className="size-4" />
+                                <span className="sr-only">Converted</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-muted-foreground" title="Not converted">
+                                <XIcon className="size-4" />
+                                <span className="sr-only">Not converted</span>
+                              </span>
+                            )
+                          ) : field?.name === "status" && value !== "-" ? (
                             <Badge
                               variant={statusVariant(value)}
                               className="rounded-full"
@@ -1187,7 +1262,7 @@ export function EntityManager({
                                     title={`No ${label.toLowerCase()} photo`}
                                     className="inline-flex size-6 items-center justify-center rounded border border-dashed text-[10px] text-muted-foreground"
                                   >
-                                    —
+                                    -
                                   </span>
                                 )
                               )}
@@ -1207,11 +1282,11 @@ export function EntityManager({
                                   title="No attendance photo"
                                   className="inline-flex size-6 items-center justify-center rounded border border-dashed text-[10px] text-muted-foreground"
                                 >
-                                  —
+                                  -
                                 </span>
                               )}
                             </div>
-                          ) : withAvatar && value !== "—" ? (
+                          ) : withAvatar && value !== "-" ? (
                             <span className="inline-flex max-w-56 items-center gap-2">
                               <span className="inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-medium text-muted-foreground">
                                 {initials(text)}
@@ -1267,9 +1342,6 @@ export function EntityManager({
                             <LayersIcon className="size-3.5" />
                           </Link>
                         ) : null}
-                        {config.key === "leads" && row.converted_at ? (
-                          <span className="mr-1 text-[10px] text-muted-foreground">Converted</span>
-                        ) : null}
                         {config.key === "leads" ? (
                           <DropdownMenu>
                             <DropdownMenuTrigger
@@ -1293,31 +1365,19 @@ export function EntityManager({
                                       Convert to
                                     </DropdownMenuSubTrigger>
                                     <DropdownMenuSubContent>
-                                      <DropdownMenuItem
-                                        onClick={() =>
-                                          openConvertDialog(row, {
-                                            createOpportunity: true,
-                                          })
-                                        }
-                                      >
+                                      <DropdownMenuItem onClick={() => openConvertDialog(row, "opportunity")}>
                                         Opportunity
                                       </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        onClick={() => openConvertDialog(row)}
-                                      >
+                                      <DropdownMenuItem onClick={() => openConvertDialog(row, "contact")}>
                                         Contact
                                       </DropdownMenuItem>
-                                      <DropdownMenuItem
-                                        onClick={() => openConvertDialog(row)}
-                                      >
+                                      <DropdownMenuItem onClick={() => openConvertDialog(row, "account")}>
                                         Account
                                       </DropdownMenuItem>
                                     </DropdownMenuSubContent>
                                   </DropdownMenuSub>
-                                  <DropdownMenuItem
-                                    onClick={() => openConvertDialog(row)}
-                                  >
-                                    Open conversion dialog
+                                  <DropdownMenuItem onClick={() => row.id && router.push(`/leads/${row.id}/convert`)}>
+                                    Multi-conversion setup
                                   </DropdownMenuItem>
                                   <DropdownMenuSeparator />
                                 </>
@@ -1535,119 +1595,35 @@ export function EntityManager({
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={Boolean(converting)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setConverting(null)
-            setConvertCreatingOpp(false)
-            setConvertOppName("")
-            setConvertAccountName("")
-            setConvertAccountWebsite("")
-            setConvertAccountIndustry("")
-            setConvertAccountDesc("")
-            setConvertContactFirst("")
-            setConvertContactLast("")
-            setConvertContactEmail("")
-            setConvertContactPhone("")
-          }
-        }}
-      >
-        <DialogContent className="sm:max-w-lg">
+      <Dialog open={Boolean(convertTarget && convertRow)} onOpenChange={(open) => { if (!open) { setConvertTarget(null); setConvertRow(null); setConvertValues({}) } }}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Convert Lead</DialogTitle>
+            <DialogTitle>
+              {convertTarget === "account" ? "Convert Lead to Account" : convertTarget === "contact" ? "Convert Lead to Contact" : "Convert Lead to Opportunity"}
+            </DialogTitle>
             <DialogDescription>
-              Review and edit mapped Account fields (prefilled from Lead), then convert.
+              Prefilled from the lead. Review the fields, then create the {convertTarget ?? "record"}.
             </DialogDescription>
           </DialogHeader>
-          {converting ? (
-            <div className="space-y-3 text-sm">
-              <div className="rounded border bg-muted/30 p-3 text-xs">
-                <div className="font-medium">{String(converting.first_name ?? "")} {String(converting.last_name ?? "")}</div>
-                <div className="text-muted-foreground">{String(converting.company ?? "—")}</div>
-                <div className="text-muted-foreground">{String(converting.email ?? "—")}</div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="sm:col-span-2 text-xs font-medium text-foreground">Account (prefilled)</div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs text-muted-foreground">Account name</label>
-                  <Input value={convertAccountName} onChange={(e) => setConvertAccountName(e.target.value)} className="h-8 text-xs" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">Website</label>
-                  <Input value={convertAccountWebsite} onChange={(e) => setConvertAccountWebsite(e.target.value)} className="h-8 text-xs" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">Industry</label>
-                  <Input value={convertAccountIndustry} onChange={(e) => setConvertAccountIndustry(e.target.value)} className="h-8 text-xs" />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs text-muted-foreground">Description</label>
-                  <Input value={convertAccountDesc} onChange={(e) => setConvertAccountDesc(e.target.value)} className="h-8 text-xs" />
-                </div>
-                <div className="sm:col-span-2 text-xs font-medium text-foreground pt-1">Contact (prefilled)</div>
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">First name</label>
-                  <Input value={convertContactFirst} onChange={(e) => setConvertContactFirst(e.target.value)} className="h-8 text-xs" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">Last name</label>
-                  <Input value={convertContactLast} onChange={(e) => setConvertContactLast(e.target.value)} className="h-8 text-xs" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">Email</label>
-                  <Input value={convertContactEmail} onChange={(e) => setConvertContactEmail(e.target.value)} className="h-8 text-xs" />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">Phone</label>
-                  <Input value={convertContactPhone} onChange={(e) => setConvertContactPhone(e.target.value)} className="h-8 text-xs" />
-                </div>
-              </div>
-              <label className="flex items-center gap-2 text-xs">
-                <input
-                  type="checkbox"
-                  checked={convertCreatingOpp}
-                  onChange={(e) => setConvertCreatingOpp(e.target.checked)}
-                  className="size-3.5 accent-[var(--primary)]"
-                />
-                Also create an Opportunity
-              </label>
-              {convertCreatingOpp ? (
-                <div>
-                  <label className="mb-1 block text-xs text-muted-foreground">Opportunity name (optional)</label>
-                  <Input
-                    value={convertOppName}
-                    onChange={(e) => setConvertOppName(e.target.value)}
-                    placeholder="Opportunity name"
-                    className="h-8 text-xs"
-                  />
-                </div>
-              ) : null}
-            </div>
-          ) : null}
+          {convertTarget && convertRow ? (() => {
+            const targetKey = convertTarget === "account" ? "accounts" : convertTarget === "contact" ? "contacts" : "opportunities"
+            const targetConfig = getEntity(targetKey)
+            if (!targetConfig) return null
+            return (
+              <EntityForm
+                config={targetConfig}
+                values={convertValues}
+                relationOptions={convertRelationOptions}
+                relationLabels={convertRelationLabels}
+                onChange={(name, value) => setConvertValues((current) => ({ ...current, [name]: value }))}
+              />
+            )
+          })() : null}
           <DialogFooter>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setConverting(null)
-                setConvertCreatingOpp(false)
-                setConvertOppName("")
-                setConvertAccountName("")
-                setConvertAccountWebsite("")
-                setConvertAccountIndustry("")
-                setConvertAccountDesc("")
-                setConvertContactFirst("")
-                setConvertContactLast("")
-                setConvertContactEmail("")
-                setConvertContactPhone("")
-              }}
-            >
-              Cancel
-            </Button>
-            <Button size="sm" onClick={convertLead} disabled={pending}>
+            <Button variant="outline" size="sm" onClick={() => { setConvertTarget(null); setConvertRow(null); setConvertValues({}) }}>Cancel</Button>
+            <Button size="sm" onClick={submitConvert} disabled={pending}>
               {pending ? <LoaderCircleIcon className="animate-spin" /> : null}
-              Convert
+              Create {convertTarget === "account" ? "Account" : convertTarget === "contact" ? "Contact" : "Opportunity"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1740,3 +1716,11 @@ export function EntityManager({
     </div>
   )
 }
+
+
+
+
+
+
+
+

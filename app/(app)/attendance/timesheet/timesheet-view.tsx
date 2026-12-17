@@ -184,8 +184,8 @@ export function MonthlyAttendanceSheet({
                 <React.Fragment key={r.employee.id}>
                   <tr>
                     <td className={cn("border border-slate-300 px-2 py-1.5 font-medium text-slate-900", stickyName)}>{r.employee.name}</td>
-                    <td className={cn("border border-slate-300 px-2 py-1.5 text-slate-700", stickyTitle)}>{r.employee.title || "—"}</td>
-                    <td className={cn("border border-slate-300 px-2 py-1.5 text-slate-700", stickyDept)}>{r.employee.department || "—"}</td>
+                    <td className={cn("border border-slate-300 px-2 py-1.5 text-slate-700", stickyTitle)}>{r.employee.title || "-"}</td>
+                    <td className={cn("border border-slate-300 px-2 py-1.5 text-slate-700", stickyDept)}>{r.employee.department || "-"}</td>
                     {r.codes.map((code, i) => (
                       <td key={i} className={cn("border border-slate-300 px-1 py-1.5 text-center font-semibold", code ? CODE_META[code].cell : "bg-white text-slate-300")}>
                         {code || ""}
@@ -203,7 +203,7 @@ export function MonthlyAttendanceSheet({
                   <tr className="bg-slate-50/80">
                     <td className={cn("border border-slate-300 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-600", stickyName, "bg-slate-50")}>Report Totals</td>
                     <td className={cn("border border-slate-300 px-2 py-1 text-[10px] text-slate-500", stickyTitle, "bg-slate-50")}>{r.employee.name}</td>
-                    <td className={cn("border border-slate-300 px-2 py-1 text-[10px] text-slate-500", stickyDept, "bg-slate-50")}>{r.employee.department || "—"}</td>
+                    <td className={cn("border border-slate-300 px-2 py-1 text-[10px] text-slate-500", stickyDept, "bg-slate-50")}>{r.employee.department || "-"}</td>
                     <td colSpan={monthDays} className="border border-slate-300 px-2 py-1 text-[10px] text-slate-500">
                       <span className="mr-3">Attended: <strong className="text-slate-700">{r.attended}</strong></span>
                       <span className="mr-3">Sick/PTO: <strong className="text-slate-700">{r.sick}</strong></span>

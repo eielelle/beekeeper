@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { LoaderCircleIcon } from "lucide-react"
 
-import { EntityForm, initialFormValues } from "@/components/entity-form"
+import { EntityForm } from "@/components/entity-form"
+import { initialFormValues } from "@/lib/entities/initial-values"
 import { FormError } from "@/components/form-message"
 import { Button } from "@/components/ui/button"
 import {

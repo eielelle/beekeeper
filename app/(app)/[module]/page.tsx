@@ -184,7 +184,7 @@ export default async function ModulePage({
           {statCards.map((card) => (
             <div key={card.label} className="rounded-xl border bg-card p-5 shadow-sm">
               <p className="text-sm font-medium text-muted-foreground">{card.label}</p>
-              <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{card.value ?? "—"}</p>
+              <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{card.value ?? "-"}</p>
             </div>
           ))}
         </div>

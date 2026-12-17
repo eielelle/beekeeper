@@ -164,7 +164,7 @@ export default async function ReportsPage({
                       {columns.map((column) => (
                         <td key={column} className="px-3 py-2 tabular-nums whitespace-nowrap">
                           {row[column] === null || row[column] === undefined
-                            ? "—"
+                            ? "-"
                             : String(row[column])}
                         </td>
                       ))}

@@ -42,7 +42,7 @@ function monthLabel(key: string) {
   return new Date(y, (m || 1) - 1, 1).toLocaleString([], { month: "short" })
 }
 function fmtDate(value: string | null | undefined) {
-  if (!value) return "—"
+  if (!value) return "-"
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return String(value)
   return d.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })
@@ -251,9 +251,9 @@ export default async function EmployeeDashboardPage() {
                 <div key={String(e.id)} className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{`${String(e.first_name ?? "")} ${String(e.last_name ?? "")}`.trim() || String(e.employee_no ?? "Employee")}</p>
-                    <p className="truncate text-xs text-muted-foreground">{e.department_id ? deptName.get(String(e.department_id)) ?? "—" : "—"}</p>
+                    <p className="truncate text-xs text-muted-foreground">{e.department_id ? deptName.get(String(e.department_id)) ?? "-" : "-"}</p>
                   </div>
-                  <Badge variant="outline" className="capitalize">{String(e.status ?? "—")}</Badge>
+                  <Badge variant="outline" className="capitalize">{String(e.status ?? "-")}</Badge>
                 </div>
               ))}
             </div>
@@ -278,7 +278,7 @@ export default async function EmployeeDashboardPage() {
                       <p className="truncate text-sm font-medium">{empName.get(String(l.employee_id)) ?? "Employee"}</p>
                       <p className="truncate text-xs text-muted-foreground">{leaveTypeName.get(String(l.leave_type_id)) ?? "Leave"} · {fmtDate(l.start_date)}</p>
                     </div>
-                    <Badge variant="outline" className="capitalize">{String(l.status ?? "—")}</Badge>
+                    <Badge variant="outline" className="capitalize">{String(l.status ?? "-")}</Badge>
                   </div>
                 ))}
               </div>
@@ -352,8 +352,8 @@ export default async function EmployeeDashboardPage() {
                     <tr key={String(r.id)} className="border-b last:border-0">
                       <td className="py-3 pr-4 font-medium">{empName.get(String(r.employee_id)) ?? "Employee"}</td>
                       <td className="py-3 pr-4 text-muted-foreground">{fmtDate(String(r.work_date ?? ""))}</td>
-                      <td className="py-3 pr-4"><Badge variant="outline" className="capitalize">{String(r.status ?? "—").replace("_", " ")}</Badge></td>
-                      <td className="py-3 text-muted-foreground">{r.occurred_at ? new Date(String(r.occurred_at)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}</td>
+                      <td className="py-3 pr-4"><Badge variant="outline" className="capitalize">{String(r.status ?? "-").replace("_", " ")}</Badge></td>
+                      <td className="py-3 text-muted-foreground">{r.occurred_at ? new Date(String(r.occurred_at)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "-"}</td>
                     </tr>
                   ))}
                 </tbody>

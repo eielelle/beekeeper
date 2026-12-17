@@ -92,7 +92,7 @@ export default async function AttendanceTimesheetPage({
           year={year}
           monthDays={monthDays}
           preparedBy={displayName(session.profile)}
-          businessName={session.organization?.name ?? "—"}
+          businessName={session.organization?.name ?? "-"}
         />
       </div>
     </div>

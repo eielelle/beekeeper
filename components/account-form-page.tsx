@@ -9,7 +9,8 @@ import {
   fetchRelationOptions,
   saveAccountWithContacts,
 } from "@/app/(app)/entities/actions"
-import { EntityForm, initialFormValues } from "@/components/entity-form"
+import { EntityForm } from "@/components/entity-form"
+import { initialFormValues } from "@/lib/entities/initial-values"
 import { Field } from "@/components/form-field"
 import { FormError } from "@/components/form-message"
 import { Button } from "@/components/ui/button"

@@ -127,7 +127,7 @@ export function OpsMap({ employees, outlets }: { employees: MapEmployee[]; outle
       const color = fresh ? "#16a34a" : "#f59e0b"
       const m = Leaflet.circleMarker([e.lat, e.lng], { radius: 8, color, fillColor: color, fillOpacity: 0.85, weight: 2 }).addTo(layer)
       const when = new Date(e.recordedAt).toLocaleString()
-      m.bindPopup(`<div style="font-size:12px"><strong>${escapeHtml(e.name)}</strong><br/>${escapeHtml(e.employeeNo)}<br/>Last update: ${escapeHtml(when)}<br/>Accuracy: ${e.accuracy ?? "—"}${e.isMock ? "<br/><span style='color:#dc2626'>Mock location</span>" : ""}<br/>${fresh ? "Recent location" : "Stale location"}</div>`)
+      m.bindPopup(`<div style="font-size:12px"><strong>${escapeHtml(e.name)}</strong><br/>${escapeHtml(e.employeeNo)}<br/>Last update: ${escapeHtml(when)}<br/>Accuracy: ${e.accuracy ?? "-"}${e.isMock ? "<br/><span style='color:#dc2626'>Mock location</span>" : ""}<br/>${fresh ? "Recent location" : "Stale location"}</div>`)
       bounds.push([e.lat, e.lng])
     }
     if (bounds.length > 0) {
