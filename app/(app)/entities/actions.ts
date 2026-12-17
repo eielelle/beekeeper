@@ -391,15 +391,10 @@ export async function convertLeadAction(input: {
     if (!accountId) {
       const mapped = leadConfig && accountConfig ? mapValues(lead, leadConfig, accountConfig) : {}
       const company = String(lead.company || [lead.first_name, lead.last_name].filter(Boolean).join(" ") || "Converted Lead")
-      const rand = (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
-        ? crypto.randomUUID().slice(0, 6).toUpperCase()
-        : Math.random().toString(36).slice(2, 8).toUpperCase()
-      const accountNo = `ACC-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${rand}`
       const accountPayload: Record<string, unknown> = {
         ...mapped,
         ...(input.accountOverrides || {}),
         org_id: orgId,
-        account_no: accountNo,
         owner_id: (input.accountOverrides?.owner_id as string) ?? (mapped.owner_id as string) ?? lead.owner_id ?? null,
       }
       // Don't copy lead source_id into account (different reference tables)

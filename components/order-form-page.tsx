@@ -53,10 +53,6 @@ export function OrderFormPage({ config }: { config: EntityConfig }) {
   const router = useRouter()
   const [values, setValues] = React.useState<Record<string, unknown>>(() => {
     const initial = initialFormValues(config, null)
-    if (!initial.order_no) {
-      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "")
-      initial.order_no = `ORD-${stamp}-${Math.floor(1000 + Math.random() * 9000)}`
-    }
     if (!initial.order_date) initial.order_date = new Date().toISOString().slice(0, 10)
     if (!initial.status) initial.status = "draft"
     if (!initial.currency_code) initial.currency_code = "USD"

@@ -129,6 +129,17 @@ export type Database = {
       created_at: string
       updated_at: string
     }>
+    document_numbering: Table<{
+      id: string
+      org_id: string
+      scope: string
+      label: string
+      prefix: string
+      padding: number
+      next_value: number
+      created_at: string
+      updated_at: string
+    }>
     territories: Table<{
       id: string
       org_id: string

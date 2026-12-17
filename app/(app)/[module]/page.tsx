@@ -144,6 +144,9 @@ export default async function ModulePage({
                 <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/administration/settings" />}>
                   Settings
                 </Button>
+                <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/administration/numbering" />}>
+                  Numbering
+                </Button>
               </>
             ) : null}
             {slug === "employees" ? (
