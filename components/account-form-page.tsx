@@ -15,6 +15,7 @@ import { FormError } from "@/components/form-message"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { EntityConfig, EntityRow } from "@/lib/entities/types"
+import type { NumberingPreviews } from "@/lib/numbering"
 
 type Contact = {
   first_name: string
@@ -37,13 +38,15 @@ const emptyContact = (): Contact => ({
 export function AccountFormPage({
   config,
   initialRow,
+  numberingPreviews,
 }: {
   config: EntityConfig
   initialRow?: EntityRow | null
+  numberingPreviews?: NumberingPreviews
 }) {
   const router = useRouter()
   const [values, setValues] = React.useState<Record<string, unknown>>(
-    initialFormValues(config, initialRow ?? null)
+    initialFormValues(config, initialRow ?? null, numberingPreviews)
   )
   const [relationOptions, setRelationOptions] = React.useState<
     Record<string, { value: string; label: string }[]>

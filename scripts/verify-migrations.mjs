@@ -288,6 +288,121 @@ await expectValue(
   [orgId],
   43,
 )
+await db.query(`set role authenticated`)
+await expectValue(
+  "numbering preview available to authenticated user",
+  `select preview from public.get_document_numbering_previews()
+   where scope = 'account_sources.code'`,
+  [],
+  "SRC-0043",
+)
+await db.query(`reset role`)
+await expectValue(
+  "numbering preview does not consume sequence",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'account_sources.code'`,
+  [orgId],
+  43,
+)
+
+await expectValue(
+  "explicit code at preview value is preserved",
+  `insert into public.account_sources (org_id, code, name)
+   values ($1, 'SRC-0043', 'Taken preview code') returning code`,
+  [orgId],
+  "SRC-0043",
+)
+await db.query(`set role authenticated`)
+await expectValue(
+  "numbering preview skips existing code",
+  `select preview from public.get_document_numbering_previews()
+   where scope = 'account_sources.code'`,
+  [],
+  "SRC-0044",
+)
+await expectValue(
+  "rule preview skips existing code",
+  `select public.preview_document_numbering_rule(
+     'account_sources.code', 'SRC', 43, 4
+   ) as preview`,
+  [],
+  "SRC-0044",
+)
+await db.query(`reset role`)
+await expectValue(
+  "numbering preview still does not consume sequence",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'account_sources.code'`,
+  [orgId],
+  43,
+)
+await expectValue(
+  "generation skips previewed code",
+  `insert into public.account_sources (org_id, name)
+   values ($1, 'Skip taken preview') returning code`,
+  [orgId],
+  "SRC-0044",
+)
+await expectValue(
+  "sequence advances past skipped code",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'account_sources.code'`,
+  [orgId],
+  45,
+)
+
+await expectValue(
+  "explicit outlet code is preserved",
+  `insert into public.outlets (org_id, outlet_code, name)
+   values ($1, 'OUT-0001', 'Existing outlet') returning outlet_code`,
+  [orgId],
+  "OUT-0001",
+)
+await db.query(
+  `update public.document_numbering
+      set prefix = 'OUT', next_value = 1
+    where org_id = $1 and scope = 'outlets.outlet_code'`,
+  [orgId],
+)
+await db.query(`set role authenticated`)
+await expectValue(
+  "outlet preview skips used code",
+  `select preview from public.get_document_numbering_previews()
+   where scope = 'outlets.outlet_code'`,
+  [],
+  "OUT-0002",
+)
+await expectValue(
+  "outlet rule preview skips used code",
+  `select public.preview_document_numbering_rule(
+     'outlets.outlet_code', 'OUT', 1, 4
+   ) as preview`,
+  [],
+  "OUT-0002",
+)
+await db.query(`reset role`)
+await expectValue(
+  "outlet preview does not consume sequence",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'outlets.outlet_code'`,
+  [orgId],
+  1,
+)
+await expectValue(
+  "outlet generation skips used code",
+  `insert into public.outlets (org_id, name)
+   values ($1, 'Auto outlet') returning outlet_code`,
+  [orgId],
+  "OUT-0002",
+)
+await expectValue(
+  "outlet sequence advances past skipped code",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'outlets.outlet_code'`,
+  [orgId],
+  3,
+)
+
 await expectValue(
   "other org keeps independent sequence",
   `insert into public.account_sources (org_id, name)

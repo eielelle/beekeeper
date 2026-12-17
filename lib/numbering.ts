@@ -17,6 +17,9 @@ export type NumberingRule = {
   next_value: number
 }
 
+/** Formatted next-number previews keyed by numbering scope. */
+export type NumberingPreviews = Record<string, string>
+
 export type NumberingDefinition = {
   scope: string
   table: string
@@ -270,6 +273,17 @@ export function formatNumberingPreview(
   const digits = String(sequence)
   const width = Math.max(1, padding, digits.length)
   return `${cleanPrefix}-${digits.padStart(width, "0")}`
+}
+
+/** Look up the preview for a specific auto-numbered table column. */
+export function numberingPreviewFor(
+  previews: NumberingPreviews | undefined,
+  table: string,
+  column: string,
+) {
+  if (!previews) return undefined
+  const definition = getNumberingDefinition(table, column)
+  return definition ? previews[definition.scope] : undefined
 }
 
 export const NUMBERING_PREFIX_PATTERN = /^[A-Z0-9][A-Z0-9_-]{0,11}$/

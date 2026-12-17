@@ -6,8 +6,10 @@ import { Button } from "@/components/ui/button"
 import { requireOrganization } from "@/lib/auth"
 import {
   numberingScopeOrder,
+  type NumberingPreviews,
   type NumberingRule,
 } from "@/lib/numbering"
+import { getNumberingPreviews } from "@/lib/numbering-server"
 import { NumberingForm } from "./numbering-form"
 
 export const metadata: Metadata = { title: "Document numbering" }
@@ -39,6 +41,9 @@ export default async function DocumentNumberingPage() {
     (left, right) =>
       numberingScopeOrder(left.scope) - numberingScopeOrder(right.scope),
   )
+  const numberingPreviews: NumberingPreviews = await getNumberingPreviews(
+    session,
+  )
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:py-8">
@@ -68,7 +73,10 @@ export default async function DocumentNumberingPage() {
                 Could not load numbering rules: {error.message}
               </p>
             ) : rules.length ? (
-              <NumberingForm rules={rules} />
+              <NumberingForm
+                rules={rules}
+                initialPreviews={numberingPreviews}
+              />
             ) : (
               <p className="text-xs text-muted-foreground">
                 No numbering rules are configured for this organization.

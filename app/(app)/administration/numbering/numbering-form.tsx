@@ -8,9 +8,13 @@ import { Input } from "@/components/ui/input"
 import {
   DEFAULT_NUMBERING_PADDING,
   formatNumberingPreview,
+  normalizeNumberingPrefix,
+  numberingPrefixError,
+  type NumberingPreviews,
   type NumberingRule,
 } from "@/lib/numbering"
 import {
+  previewDocumentNumberingRule,
   updateDocumentNumbering,
   type NumberingActionState,
 } from "./actions"
@@ -37,30 +41,105 @@ function toDraftRules(rules: NumberingRule[]): DraftRule[] {
   }))
 }
 
-export function NumberingForm({ rules }: { rules: NumberingRule[] }) {
+export function NumberingForm({
+  rules,
+  initialPreviews,
+}: {
+  rules: NumberingRule[]
+  initialPreviews?: NumberingPreviews
+}) {
   const [draft, setDraft] = React.useState<DraftRule[]>(() =>
     toDraftRules(rules),
+  )
+  const [previews, setPreviews] = React.useState<Record<string, string>>(
+    () => {
+      const initial: Record<string, string> = {}
+      for (const rule of rules) {
+        const preview = initialPreviews?.[rule.scope]
+        if (preview) initial[rule.id] = preview
+      }
+      return initial
+    },
   )
   const [state, formAction] = React.useActionState(
     updateDocumentNumbering,
     initialState,
   )
+  const previewTimers = React.useRef<
+    Record<string, ReturnType<typeof setTimeout>>
+  >({})
+  const previewVersions = React.useRef<Record<string, number>>({})
+
+  React.useEffect(() => {
+    const timers = previewTimers.current
+    const versions = previewVersions.current
+    return () => {
+      for (const timer of Object.values(timers)) clearTimeout(timer)
+      for (const id of Object.keys(versions)) versions[id] += 1
+    }
+  }, [])
+
+  function schedulePreview(rule: DraftRule) {
+    const existingTimer = previewTimers.current[rule.id]
+    if (existingTimer) clearTimeout(existingTimer)
+
+    const version = (previewVersions.current[rule.id] ?? 0) + 1
+    previewVersions.current[rule.id] = version
+
+    const prefix = normalizeNumberingPrefix(rule.prefix)
+    const nextValue = Number(rule.nextValue)
+    const valid =
+      numberingPrefixError(prefix) === null &&
+      Number.isInteger(nextValue) &&
+      nextValue >= 1
+
+    if (!valid) {
+      setPreviews((current) => {
+        if (!(rule.id in current)) return current
+        const next = { ...current }
+        delete next[rule.id]
+        return next
+      })
+      return
+    }
+
+    previewTimers.current[rule.id] = setTimeout(() => {
+      previewDocumentNumberingRule({
+        scope: rule.scope,
+        prefix,
+        nextValue,
+        padding: rule.padding,
+      })
+        .then((result) => {
+          if (previewVersions.current[rule.id] !== version) return
+          setPreviews((current) => {
+            const next = { ...current }
+            if (result.preview) next[rule.id] = result.preview
+            else delete next[rule.id]
+            return next
+          })
+        })
+        .catch(() => {
+          // Keep the locally formatted preview if the check fails.
+        })
+    }, 200)
+  }
 
   function updateRule(
     id: string,
     field: "prefix" | "nextValue",
     value: string,
   ) {
+    const currentRule = draft.find((rule) => rule.id === id)
+    if (!currentRule) return
+    const nextRule: DraftRule = {
+      ...currentRule,
+      [field]: field === "prefix" ? value.toUpperCase() : value,
+    }
     setDraft((current) =>
-      current.map((rule) =>
-        rule.id === id
-          ? {
-              ...rule,
-              [field]: field === "prefix" ? value.toUpperCase() : value,
-            }
-          : rule,
-      ),
+      current.map((rule) => (rule.id === id ? nextRule : rule)),
     )
+    schedulePreview(nextRule)
   }
 
   const payload = React.useMemo(
@@ -96,11 +175,15 @@ export function NumberingForm({ rules }: { rules: NumberingRule[] }) {
         <div className="divide-y">
           {draft.map((rule) => {
             const parsedNext = Number(rule.nextValue)
-            const preview = formatNumberingPreview(
-              rule.prefix,
-              Number.isFinite(parsedNext) && parsedNext >= 1 ? parsedNext : 1,
-              rule.padding,
-            )
+            const preview =
+              previews[rule.id] ??
+              formatNumberingPreview(
+                rule.prefix,
+                Number.isFinite(parsedNext) && parsedNext >= 1
+                  ? parsedNext
+                  : 1,
+                rule.padding,
+              )
             const inputId = `numbering-${rule.id}`
             return (
               <div

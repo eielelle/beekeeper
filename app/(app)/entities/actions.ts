@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { requireSession } from "@/lib/auth"
 import { mapValues } from "@/lib/entities/convert-mapping"
 import { getEntity } from "@/lib/entities/registry"
+import { getNumberingPreviews } from "@/lib/numbering-server"
 import {
   listEntities,
   relationOptions,
@@ -108,6 +109,11 @@ export async function saveAccountWithContacts(
 export async function fetchRelationOptions(key: string, fieldName: string) {
   const session = await requireSession()
   return relationOptions(session, key, fieldName)
+}
+
+export async function fetchNumberingPreviewsAction() {
+  const session = await requireSession()
+  return { previews: await getNumberingPreviews(session) }
 }
 
 export async function fetchMasterDataOptions(typeCode: string) {

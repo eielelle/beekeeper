@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache"
 
-import { requireOrganization } from "@/lib/auth"
+import { requireOrganization, requireSession } from "@/lib/auth"
 import {
+  DEFAULT_NUMBERING_PADDING,
   normalizeNumberingPrefix,
   numberingPrefixError,
 } from "@/lib/numbering"
@@ -11,6 +12,47 @@ import {
 export type NumberingActionState = {
   status: "idle" | "error" | "success"
   message?: string
+}
+
+export async function previewDocumentNumberingRule(input: {
+  scope: string
+  prefix: string
+  nextValue: number
+  padding: number
+}): Promise<{ preview: string | null }> {
+  const session = await requireSession()
+  const orgId = session.profile.org_id
+  if (!orgId) return { preview: null }
+
+  const scope = typeof input.scope === "string" ? input.scope.trim() : ""
+  const prefix = normalizeNumberingPrefix(input.prefix ?? "")
+  if (!scope || numberingPrefixError(prefix)) return { preview: null }
+
+  const nextValue = Number(input.nextValue)
+  if (
+    !Number.isInteger(nextValue) ||
+    nextValue < 1 ||
+    nextValue > MAX_NEXT_VALUE
+  ) {
+    return { preview: null }
+  }
+
+  const padding =
+    Number.isInteger(input.padding) && input.padding >= 1 && input.padding <= 12
+      ? input.padding
+      : DEFAULT_NUMBERING_PADDING
+
+  const { data, error } = await session.supabase.rpc(
+    "preview_document_numbering_rule",
+    {
+      p_scope: scope,
+      p_prefix: prefix,
+      p_next_value: nextValue,
+      p_padding: padding,
+    },
+  )
+  if (error || typeof data !== "string") return { preview: null }
+  return { preview: data }
 }
 
 const UUID_PATTERN =

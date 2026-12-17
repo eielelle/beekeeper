@@ -11,6 +11,7 @@ import { FormError } from "@/components/form-message"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import type { EntityConfig } from "@/lib/entities/types"
+import type { NumberingPreviews } from "@/lib/numbering"
 
 type OrderItem = {
   product_id: string
@@ -49,10 +50,16 @@ function computeLineTotal(item: OrderItem) {
   return Math.max(0, qty * price - discount + tax)
 }
 
-export function OrderFormPage({ config }: { config: EntityConfig }) {
+export function OrderFormPage({
+  config,
+  numberingPreviews,
+}: {
+  config: EntityConfig
+  numberingPreviews?: NumberingPreviews
+}) {
   const router = useRouter()
   const [values, setValues] = React.useState<Record<string, unknown>>(() => {
-    const initial = initialFormValues(config, null)
+    const initial = initialFormValues(config, null, numberingPreviews)
     if (!initial.order_date) initial.order_date = new Date().toISOString().slice(0, 10)
     if (!initial.status) initial.status = "draft"
     if (!initial.currency_code) initial.currency_code = "USD"

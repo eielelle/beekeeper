@@ -1482,6 +1482,19 @@ export type Database = {
         Args: { p_ids: string[] }
         Returns: undefined
       }
+      get_document_numbering_previews: {
+        Args: Record<string, never>
+        Returns: { scope: string; preview: string }[]
+      }
+      preview_document_numbering_rule: {
+        Args: {
+          p_scope: string
+          p_prefix: string
+          p_next_value: number
+          p_padding?: number
+        }
+        Returns: string | null
+      }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
