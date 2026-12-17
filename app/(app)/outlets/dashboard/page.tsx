@@ -5,6 +5,7 @@ import type * as React from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { requireOrganization } from "@/lib/auth"
+import { dateInTimeZone } from "@/lib/dashboard"
 
 import { OpsMap, type MapEmployee, type MapOutlet } from "./ops-map"
 
@@ -32,7 +33,7 @@ function parseLocationValue(value: unknown): { lat: number; lng: number } | null
       const lng = view.getFloat64(offset, le)
       const lat = view.getFloat64(offset + 8, le)
       if (isFinite(lat) && isFinite(lng)) return { lat, lng }
-    } catch {}
+    } catch { }
   }
   return null
 }
@@ -105,7 +106,8 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
   if (!session.can("outlets", "view")) return null
 
   const params = await searchParams
-  const today = new Date().toISOString().slice(0, 10)
+  const timezone = session.organization?.timezone ?? "UTC"
+  const today = dateInTimeZone(new Date(), timezone)
   const date = params.date || today
   const territoryFilter = params.territory || ""
   const employeeFilter = params.employee || ""
@@ -126,10 +128,10 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
     supabase.from("outlets").select("id,outlet_code,name,status,territory_id,account_id,outlet_type_id,address,location").eq("org_id", orgId).order("name").limit(1000),
     supabase.from("territories").select("id,name").eq("org_id", orgId).order("name"),
     supabase.from("employees").select("id,employee_no,first_name,last_name,territory_id,is_field_staff,status").eq("org_id", orgId).order("first_name").limit(1000),
-    supabase.from("visits").select("id,employee_id,outlet_id,route_id,planned_date,check_in_at,check_out_at,status,visit_type,distance_from_outlet_m,skip_reason,notes").eq("org_id", orgId).eq("planned_date", date).limit(2000),
-    supabase.from("visits").select("id,employee_id,outlet_id,route_id,planned_date,check_in_at,check_out_at,status,visit_type,distance_from_outlet_m").eq("org_id", orgId).order("created_at", { ascending: false }).limit(10),
+    supabase.from("visits").select("id,employee_id,outlet_id,route_id,planned_date,check_in_at,check_out_at,status,distance_from_outlet_m,skip_reason,notes").eq("org_id", orgId).eq("planned_date", date).limit(2000),
+    supabase.from("visits").select("id,employee_id,outlet_id,route_id,planned_date,check_in_at,check_out_at,status,distance_from_outlet_m").eq("org_id", orgId).order("created_at", { ascending: false }).limit(10),
     supabase.from("routes").select("id,name,employee_id,day_of_week").eq("org_id", orgId).order("name").limit(500),
-    supabase.from("route_stops").select("id,route_id,outlet_id,sequence").limit(5000),
+    supabase.from("route_stops").select("route_id,outlet_id,sequence").limit(5000),
     supabase.from("location_pings").select("employee_id,recorded_at,accuracy_m,is_mock,location").eq("org_id", orgId).order("recorded_at", { ascending: false }).limit(1000),
   ])
 
@@ -193,7 +195,8 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
     return true
   })
   const vCount = (s: string) => visitsFiltered.filter((v: any) => String(v.status) === s).length
-  const planned = visitsFiltered.length
+  const totalVisits = visitsFiltered.length
+  const planned = vCount("planned")
   const completed = vCount("completed")
   const inProgress = vCount("in_progress")
   const missed = vCount("missed")
@@ -212,7 +215,7 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
       id: String(r.id),
       name: String(r.name ?? ""),
       employee: empName.get(String(r.employee_id)) ?? "—",
-      dayOfWeek: r.day_of_week == null ? "—" : ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][Number(r.day_of_week)] ?? String(r.day_of_week),
+      dayOfWeek: r.day_of_week == null ? "—" : ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][Number(r.day_of_week)] ?? String(r.day_of_week),
       stops: stops.length || outletIds.size,
       completed: completedStops,
       remaining: Math.max(0, (stops.length || outletIds.size) - completedStops),
@@ -234,7 +237,7 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
       text: `${empName.get(String(id)) ?? "Employee"} latest location recorded`,
       kind: "location",
     })),
-  ].filter((x) => x.at).sort((a,b) => b.at.localeCompare(a.at)).slice(0, 8)
+  ].filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8)
 
   return (
     <div className="mx-auto w-full max-w-[1700px] px-4 py-6 sm:px-6 lg:py-8">
@@ -245,18 +248,18 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
           <p className="mt-1 text-sm text-muted-foreground">Monitor outlets, field visits, employee movements, and daily field operations.</p>
         </div>
         <form className="flex flex-wrap items-end gap-2">
-          <label className="block"><span className="mb-1 block text-[11px] text-muted-foreground">Date</span><input type="date" name="date" defaultValue={date} className="h-9 rounded-md border border-input bg-transparent px-3 text-xs" /></label>
+          <label className="block"><span className="mb-1 block text-[11px] text-muted-foreground">Date</span><input type="date" name="date" defaultValue={date} className="h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground [color-scheme:light] dark:bg-card dark:[color-scheme:dark]" /></label>
           <label className="block"><span className="mb-1 block text-[11px] text-muted-foreground">Territory</span>
-            <select name="territory" defaultValue={territoryFilter} className="h-9 rounded-md border border-input bg-transparent px-3 text-xs">
-              <option value="">All territories</option>
-              {territories.map((t: any) => <option key={String(t.id)} value={String(t.id)}>{String(t.name ?? "")}</option>)}
-            </select>
+              <select name="territory" defaultValue={territoryFilter} className="h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground [color-scheme:light] dark:bg-card dark:[color-scheme:dark]">
+                <option value="" className="bg-background text-foreground dark:bg-card">All territories</option>
+                {territories.map((t: any) => <option key={String(t.id)} value={String(t.id)} className="bg-background text-foreground dark:bg-card">{String(t.name ?? "")}</option>)}
+              </select>
           </label>
           <label className="block"><span className="mb-1 block text-[11px] text-muted-foreground">Employee</span>
-            <select name="employee" defaultValue={employeeFilter} className="h-9 rounded-md border border-input bg-transparent px-3 text-xs">
-              <option value="">All employees</option>
-              {employees.map((e: any) => <option key={String(e.id)} value={String(e.id)}>{empName.get(String(e.id))}</option>)}
-            </select>
+              <select name="employee" defaultValue={employeeFilter} className="h-9 rounded-md border border-input bg-background px-3 text-xs text-foreground [color-scheme:light] dark:bg-card dark:[color-scheme:dark]">
+                <option value="" className="bg-background text-foreground dark:bg-card">All employees</option>
+                {employees.map((e: any) => <option key={String(e.id)} value={String(e.id)} className="bg-background text-foreground dark:bg-card">{empName.get(String(e.id))}</option>)}
+              </select>
           </label>
           <Button type="submit" size="sm" variant="outline">Apply</Button>
           <Button type="button" size="sm" variant="ghost" nativeButton={false} render={<Link href="/outlets/dashboard" />}>Reset</Button>
@@ -266,8 +269,8 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
       <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Outlets" value={totalOutlets} note="Registered outlets" />
         <StatCard label="Active Outlets" value={activeOutlets} note="Currently active" />
-        <StatCard label="Today's Visits" value={planned} note={`For ${fmtDate(date)}`} />
-        <StatCard label="Completed Visits" value={completed} note={planned ? `${Math.round((completed / planned) * 100)}% completion` : "No visits planned"} />
+        <StatCard label="Today's Visits" value={totalVisits} note={`For ${fmtDate(date)}`} />
+        <StatCard label="Completed Visits" value={completed} note={totalVisits ? `${Math.round((completed / totalVisits) * 100)}% completion` : "No visits planned"} />
         <StatCard label="Ongoing Visits" value={inProgress} note="In progress now" />
         <StatCard label="Missed Visits" value={missed} note="Marked missed" />
         <StatCard label="Active Field Employees" value={activeFieldEmployees} note={`${employeesWithRecentPings} with recorded location`} />
@@ -294,7 +297,7 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
                       <p className="text-sm font-medium">{empName.get(String(e.id))}</p>
                       <p className="text-xs text-muted-foreground">{String(e.employee_no ?? "—")} · {e.territory_id ? territoryName.get(String(e.territory_id)) ?? "—" : "No territory"}</p>
                     </div>
-                    <Badge variant="outline" className={coords ? "bg-emerald-50 text-emerald-700" : ""}>{coords ? "Located" : "No ping"}</Badge>
+                    <Badge variant="outline" className={coords ? "bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" : ""}>{coords ? "Located" : "No ping"}</Badge>
                   </div>
                   <p className="mt-2 text-[11px] text-muted-foreground">Last update: {p?.recorded_at ? fmtDateTime(String(p.recorded_at)) : "—"}</p>
                   <p className="text-[11px] text-muted-foreground">Accuracy: {p?.accuracy_m ?? "—"} {p?.is_mock ? "· Mock" : ""}</p>
@@ -340,14 +343,14 @@ export default async function OutletsDashboardPage({ searchParams }: { searchPar
             <table className="w-full text-sm">
               <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="pb-2 pr-3 font-medium">Employee</th><th className="pb-2 pr-3 font-medium">Outlet</th><th className="pb-2 pr-3 font-medium">Check-in</th><th className="pb-2 pr-3 font-medium">Check-out</th><th className="pb-2 pr-3 font-medium">Duration</th><th className="pb-2 font-medium">Status</th></tr></thead>
               <tbody>
-                {visitsFiltered.length === 0 ? <tr><td colSpan={6} className="py-6 text-center text-muted-foreground">No visits for selected filters.</td></tr> : visitsFiltered.slice(0,10).map((v: any) => (
+                {visitsFiltered.length === 0 ? <tr><td colSpan={6} className="py-6 text-center text-muted-foreground">No visits for selected filters.</td></tr> : visitsFiltered.slice(0, 10).map((v: any) => (
                   <tr key={String(v.id)} className="border-b last:border-0">
                     <td className="py-2.5 pr-3 font-medium">{empName.get(String(v.employee_id)) ?? "—"}</td>
                     <td className="py-2.5 pr-3 text-muted-foreground">{outletName.get(String(v.outlet_id)) ?? "—"}</td>
                     <td className="py-2.5 pr-3 text-muted-foreground">{fmtDateTime(v.check_in_at)}</td>
                     <td className="py-2.5 pr-3 text-muted-foreground">{fmtDateTime(v.check_out_at)}</td>
                     <td className="py-2.5 pr-3 text-muted-foreground">{duration(v.check_in_at, v.check_out_at)}</td>
-                    <td className="py-2.5"><Badge variant="outline" className="capitalize">{String(v.status ?? "—").replace("_"," ")}</Badge></td>
+                    <td className="py-2.5"><Badge variant="outline" className="capitalize">{String(v.status ?? "—").replace("_", " ")}</Badge></td>
                   </tr>
                 ))}
               </tbody>

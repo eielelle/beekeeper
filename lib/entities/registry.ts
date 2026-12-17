@@ -124,7 +124,7 @@ const fieldOverrides: Record<string, Record<string, Partial<FieldDef>>> = {
     employee_id: { label: "Employee", searchable: true },
     outlet_id: { label: "Outlet", searchable: true },
     route_id: { label: "Route" },
-    planned_date: { label: "Planned Date" },
+    planned_date: { label: "Planned Date", required: true },
   },
   outlets: {
     account_id: { searchable: true },
@@ -541,7 +541,7 @@ const manualEntities: Record<string, EntityConfig> = {
     table: "visit_plans",
     fields: [
       { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "plan_month", label: "Plan Month", type: "date", required: true, notNull: true, hint: "Use the first day of the coverage month." },
+      { name: "plan_month", label: "Plan Month", type: "date", required: true, notNull: true, hint: "Select the coverage month (saved as the 1st of the month)." },
       { name: "employee_id", label: "Employee", type: "relation", required: false, relation: { table: "employees", field: "id", labelField: "email" } },
       { name: "territory_id", label: "Territory", type: "relation", required: false, relation: { table: "territories", field: "id", labelField: "name" } },
       {

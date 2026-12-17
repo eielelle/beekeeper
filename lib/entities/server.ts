@@ -2,6 +2,7 @@ import "server-only"
 
 import type { Session } from "@/lib/auth"
 import { fieldDisplayLabel } from "./format"
+import { formatOperationsDbError, validateOperationsValues } from "./operations-validation"
 import { getEntity } from "./registry"
 import {
   DEFAULT_PAGE_SIZE,
@@ -203,6 +204,7 @@ export function validateValues(
   config: EntityConfig,
   values: Record<string, unknown>,
   isCreate: boolean,
+  options?: { timeZone?: string },
 ) {
   const data: Record<string, unknown> = {}
 
@@ -245,6 +247,11 @@ export function validateValues(
 
     data[field.name] = value
   }
+
+  validateOperationsValues(config.key, values, data, {
+    isCreate,
+    timeZone: options?.timeZone,
+  })
 
   return data
 }
@@ -663,7 +670,9 @@ export async function saveEntity(
   }
 
   try {
-    const data = validateValues(config, values, !id)
+    const data = validateValues(config, values, !id, {
+      timeZone: session.organization?.timezone,
+    })
     await validateRelations(session, config, data)
 
     if (!id && config.tenantScoped) {
@@ -675,7 +684,7 @@ export async function saveEntity(
       ? await from(session, config).update(data).eq("id", id).select("id").single()
       : await from(session, config).insert(data).select("id").single()
 
-    if (error) return { ok: false, error: error.message }
+    if (error) return { ok: false, error: formatOperationsDbError(config.table, error.message) }
     savedId = String(result?.id ?? id ?? "")
 
     await session.supabase.rpc("log_audit", {

@@ -1039,7 +1039,9 @@ export function EntityManager({
               description={
                 canCreate
                   ? `Create the first ${config.singular.toLowerCase()} to start using this module.`
-                  : `Nothing is visible to your role in ${config.title} yet.`
+                  : config.key === "location_pings"
+                    ? "No location pings have been recorded yet."
+                    : `Nothing is visible to your role in ${config.title} yet.`
               }
             />
           )}
@@ -1476,6 +1478,7 @@ export function EntityManager({
             values={values}
             relationOptions={relationOptions}
             relationLabels={editing?.__labels ?? formRelationLabels}
+            isEditing={Boolean(editing)}
             onChange={(name, value) =>
               setValues((current) => ({ ...current, [name]: value }))
             }

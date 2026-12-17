@@ -218,6 +218,7 @@ export function ChildTable({
             values={values}
             relationOptions={relationOptions}
             fullPage
+            isEditing={Boolean(editing)}
             onChange={(name, value) =>
               setValues((current) => ({ ...current, [name]: value }))
             }

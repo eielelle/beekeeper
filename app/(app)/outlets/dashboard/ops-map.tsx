@@ -1,9 +1,20 @@
 "use client"
 
 import * as React from "react"
+import { useTheme } from "next-themes"
 
 export type MapEmployee = { id: string; name: string; employeeNo: string; lat: number; lng: number; recordedAt: string; accuracy: number | null; isMock: boolean }
 export type MapOutlet = { id: string; name: string; code: string; lat: number; lng: number; status: string }
+
+const LIGHT_TILES = {
+  url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+  attribution: "&copy; OpenStreetMap contributors",
+}
+
+const DARK_TILES = {
+  url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+  attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
+}
 
 function parsePoint(value: unknown): { lat: number; lng: number } | null {
   if (!value) return null
@@ -37,9 +48,15 @@ function parsePoint(value: unknown): { lat: number; lng: number } | null {
 export function parseLocationValue(value: unknown) { return parsePoint(value) }
 
 export function OpsMap({ employees, outlets }: { employees: MapEmployee[]; outlets: MapOutlet[] }) {
+  const { resolvedTheme } = useTheme()
+  const isDark = resolvedTheme === "dark"
   const mapRef = React.useRef<HTMLDivElement | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const leafletMap = React.useRef<any>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const leafletLib = React.useRef<any>(null)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const tileLayerRef = React.useRef<any>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const layerRef = React.useRef<any>(null)
   const [ready, setReady] = React.useState(false)
@@ -51,6 +68,7 @@ export function OpsMap({ employees, outlets }: { employees: MapEmployee[]; outle
       const L = (await import("leaflet")).default
       await import("leaflet/dist/leaflet.css")
       if (cancelled || !mapRef.current || leafletMap.current) return
+      leafletLib.current = L
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       delete (L.Icon.Default.prototype as any)._getIconUrl
       L.Icon.Default.mergeOptions({
@@ -59,48 +77,70 @@ export function OpsMap({ employees, outlets }: { employees: MapEmployee[]; outle
         shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
       })
       const map = L.map(mapRef.current, { center: [14.5995, 120.9842], zoom: 11 })
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "&copy; OpenStreetMap contributors", maxZoom: 19 }).addTo(map)
+      const tiles = isDark ? DARK_TILES : LIGHT_TILES
+      tileLayerRef.current = L.tileLayer(tiles.url, { attribution: tiles.attribution, maxZoom: 19 }).addTo(map)
       leafletMap.current = map
       layerRef.current = L.layerGroup().addTo(map)
       setReady(true)
       setTimeout(() => map.invalidateSize(), 0)
     }
     void init()
-    return () => { cancelled = true; if (leafletMap.current) { leafletMap.current.remove(); leafletMap.current = null } }
+    return () => {
+      cancelled = true
+      if (leafletMap.current) {
+        leafletMap.current.remove()
+        leafletMap.current = null
+        tileLayerRef.current = null
+        layerRef.current = null
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   React.useEffect(() => {
-    const L = (leafletMap.current as any)?._leaflet_id ? (window as any).L : null
-    // safer: import not stored; use layerRef only via leafletMap methods
+    const map = leafletMap.current
+    const L = leafletLib.current
+    if (!ready || !map || !L) return
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current)
+    }
+    const tiles = isDark ? DARK_TILES : LIGHT_TILES
+    tileLayerRef.current = L.tileLayer(tiles.url, { attribution: tiles.attribution, maxZoom: 19 }).addTo(map)
+    tileLayerRef.current.bringToBack()
+  }, [isDark, ready])
+
+  React.useEffect(() => {
     const map = leafletMap.current
     const layer = layerRef.current
-    if (!map || !layer) return
+    const Leaflet = leafletLib.current
+    if (!ready || !map || !layer || !Leaflet) return
     layer.clearLayers()
-    import("leaflet").then(({ default: Leaflet }) => {
-      const bounds: [number, number][] = []
-      for (const o of outlets) {
-        const m = Leaflet.circleMarker([o.lat, o.lng], { radius: 7, color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.7, weight: 2 }).addTo(layer)
-        m.bindPopup(`<div style="font-size:12px"><strong>${escapeHtml(o.name)}</strong><br/>${escapeHtml(o.code)}<br/>Status: ${escapeHtml(o.status)}</div>`)
-        bounds.push([o.lat, o.lng])
-      }
-      for (const e of employees) {
-        const ageMin = (Date.now() - new Date(e.recordedAt).getTime()) / 60000
-        const fresh = ageMin <= 30
-        const color = fresh ? "#16a34a" : "#f59e0b"
-        const m = Leaflet.circleMarker([e.lat, e.lng], { radius: 8, color, fillColor: color, fillOpacity: 0.85, weight: 2 }).addTo(layer)
-        const when = new Date(e.recordedAt).toLocaleString()
-        m.bindPopup(`<div style="font-size:12px"><strong>${escapeHtml(e.name)}</strong><br/>${escapeHtml(e.employeeNo)}<br/>Last update: ${escapeHtml(when)}<br/>Accuracy: ${e.accuracy ?? "—"}${e.isMock ? "<br/><span style='color:#dc2626'>Mock location</span>" : ""}<br/>${fresh ? "Recent location" : "Stale location"}</div>`)
-        bounds.push([e.lat, e.lng])
-      }
-      if (bounds.length > 0) {
-        try { map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 }) } catch {}
-      }
-    })
+    const bounds: [number, number][] = []
+    for (const o of outlets) {
+      const m = Leaflet.circleMarker([o.lat, o.lng], { radius: 7, color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.7, weight: 2 }).addTo(layer)
+      m.bindPopup(`<div style="font-size:12px"><strong>${escapeHtml(o.name)}</strong><br/>${escapeHtml(o.code)}<br/>Status: ${escapeHtml(o.status)}</div>`)
+      bounds.push([o.lat, o.lng])
+    }
+    for (const e of employees) {
+      const ageMin = (Date.now() - new Date(e.recordedAt).getTime()) / 60000
+      const fresh = Number.isFinite(ageMin) && ageMin >= 0 && ageMin <= 30
+      const color = fresh ? "#16a34a" : "#f59e0b"
+      const m = Leaflet.circleMarker([e.lat, e.lng], { radius: 8, color, fillColor: color, fillOpacity: 0.85, weight: 2 }).addTo(layer)
+      const when = new Date(e.recordedAt).toLocaleString()
+      m.bindPopup(`<div style="font-size:12px"><strong>${escapeHtml(e.name)}</strong><br/>${escapeHtml(e.employeeNo)}<br/>Last update: ${escapeHtml(when)}<br/>Accuracy: ${e.accuracy ?? "—"}${e.isMock ? "<br/><span style='color:#dc2626'>Mock location</span>" : ""}<br/>${fresh ? "Recent location" : "Stale location"}</div>`)
+      bounds.push([e.lat, e.lng])
+    }
+    if (bounds.length > 0) {
+      try { map.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 }) } catch {}
+    }
   }, [employees, outlets, ready])
 
   return (
     <div className="space-y-2">
-      <div ref={mapRef} className="h-[420px] w-full rounded-lg border bg-muted" />
+      <div
+        ref={mapRef}
+        className="h-[420px] w-full rounded-lg border bg-muted dark:[&_.leaflet-bar_a]:border-border dark:[&_.leaflet-bar_a]:bg-card dark:[&_.leaflet-bar_a]:text-foreground dark:[&_.leaflet-bar_a:hover]:bg-muted dark:[&_.leaflet-control-attribution]:bg-card/85 dark:[&_.leaflet-control-attribution]:text-muted-foreground dark:[&_.leaflet-control-attribution_a]:text-foreground dark:[&_.leaflet-popup-content-wrapper]:bg-popover dark:[&_.leaflet-popup-content-wrapper]:text-popover-foreground dark:[&_.leaflet-popup-tip]:bg-popover"
+      />
       <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
         <span className="inline-flex items-center gap-1"><span className="size-2.5 rounded-full bg-green-600" />Recent employee location (&le;30 min)</span>
         <span className="inline-flex items-center gap-1"><span className="size-2.5 rounded-full bg-amber-500" />Stale employee location</span>
