@@ -68,7 +68,7 @@ function DrawerContent({
           data-slot="drawer-content"
           data-swipe-direction={swipeDirection}
           className={cn(
-            "fixed z-50 flex flex-col bg-popover bg-clip-padding text-xs/relaxed text-popover-foreground shadow-xl transition duration-200 ease-in-out",
+            "@container/drawer fixed z-50 flex flex-col bg-popover bg-clip-padding text-xs/relaxed text-popover-foreground shadow-xl transition duration-200 ease-in-out",
             "inset-y-2 right-2 h-[calc(100%-1rem)] w-[calc(100%-3.5rem)] rounded-3xl border",
             "data-ending-style:translate-x-[2.5rem] data-starting-style:translate-x-[2.5rem]",
             "data-[swipe-direction=left]:right-auto data-[swipe-direction=left]:left-2",
@@ -115,7 +115,10 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="drawer-footer"
-      className={cn("mt-auto flex w-full flex-col gap-2 p-4 [&>*]:w-full", className)}
+      className={cn(
+        "mt-auto flex w-full shrink-0 flex-row items-center gap-2 p-4 *:min-w-0 *:flex-1 @max-2xs/drawer:flex-col @max-2xs/drawer:items-stretch @max-2xs/drawer:*:w-full @max-2xs/drawer:*:flex-none",
+        className
+      )}
       {...props}
     />
   )

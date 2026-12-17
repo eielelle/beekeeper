@@ -1488,12 +1488,11 @@ export function EntityManager({
             <Button
               variant="outline"
               size="sm"
-              className="w-full"
               onClick={() => setFormOpen(false)}
             >
               Cancel
             </Button>
-            <Button size="sm" className="w-full" onClick={save} disabled={pending}>
+            <Button size="sm" onClick={save} disabled={pending}>
               {pending ? <LoaderCircleIcon className="animate-spin" /> : null}
               Save
             </Button>
@@ -1676,24 +1675,21 @@ export function EntityManager({
           </div>
 
           <DrawerFooter className="border-t">
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={clearFilters}
-                disabled={pending}
-              >
-                Clear all
-              </Button>
-              <Button
-                className="flex-1"
-                size="sm"
-                onClick={applyFilters}
-                disabled={pending}
-              >
-                Apply filters
-              </Button>
-            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={clearFilters}
+              disabled={pending}
+            >
+              Clear all
+            </Button>
+            <Button
+              size="sm"
+              onClick={applyFilters}
+              disabled={pending}
+            >
+              Apply filters
+            </Button>
           </DrawerFooter>
         </DrawerContent>
       </Drawer>
