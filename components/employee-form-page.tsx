@@ -13,6 +13,7 @@ import {
   saveEntityAction,
 } from "@/app/(app)/entities/actions"
 import type { EntityConfig, EntityRow } from "@/lib/entities/types"
+import type { NumberingPreviews } from "@/lib/numbering"
 
 const FORM_GROUPS: { title: string; description?: string; fields: string[] }[] = [
   {
@@ -114,14 +115,16 @@ export function EmployeeFormPage({
   config,
   employeeId,
   initialRow,
+  numberingPreviews,
 }: {
   config: EntityConfig
   employeeId?: string
   initialRow?: EntityRow | null
+  numberingPreviews?: NumberingPreviews
 }) {
   const router = useRouter()
   const [values, setValues] = React.useState<Record<string, unknown>>(
-    initialFormValues(config, initialRow ?? null),
+    initialFormValues(config, initialRow ?? null, numberingPreviews),
   )
   const [relationOptions, setRelationOptions] = React.useState<
     Record<string, { value: string; label: string }[]>

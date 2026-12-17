@@ -18,6 +18,7 @@ export async function createInvoiceFromOrder(orderId: string) {
     .maybeSingle()
 
   if (!order) return { ok: false, error: "That order isn't in your organization." }
+  if (!order.account_id) return { ok: false, error: "That order has no customer account." }
   if (!["approved", "fulfilled", "partially_fulfilled", "invoiced"].includes(order.status)) {
     return { ok: false, error: "Only approved or fulfilled orders can be invoiced." }
   }
@@ -38,7 +39,6 @@ export async function createInvoiceFromOrder(orderId: string) {
     .from("invoices")
     .insert({
       org_id: session.organization?.id ?? "",
-      invoice_no: `INV-${order.order_no}`,
       account_id: order.account_id,
       order_id: order.id,
       invoice_date: order.order_date,

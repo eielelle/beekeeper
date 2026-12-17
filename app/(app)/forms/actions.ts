@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { requireOrganization } from "@/lib/auth"
 
 export type FormBuilderState = { status: "idle" | "error" | "success"; message?: string }
+export type FormActionResult = { ok: boolean; message: string }
 
 type FieldInput = {
   key: string
@@ -12,6 +13,13 @@ type FieldInput = {
   field_type: string
   is_required: boolean
   options?: string[]
+}
+
+const FORM_STATUSES = ["draft", "published", "archived"] as const
+type FormStatus = (typeof FORM_STATUSES)[number]
+
+function isFormStatus(value: string): value is FormStatus {
+  return (FORM_STATUSES as readonly string[]).includes(value)
 }
 
 export async function createFormDefinition(
@@ -24,6 +32,8 @@ export async function createFormDefinition(
   }
 
   const name = String(formData.get("name") ?? "").trim()
+  const description = String(formData.get("description") ?? "").trim()
+  const category = String(formData.get("category") ?? "").trim()
   const formType = String(formData.get("form_type") ?? "").trim()
   let fields: FieldInput[]
 
@@ -43,20 +53,45 @@ export async function createFormDefinition(
     return { status: "error", message: "Field keys must be unique lowercase letters, numbers and underscores." }
   }
 
-  const { data: form, error } = await session.supabase
+  const basePayload = {
+    org_id: session.organization?.id ?? "",
+    name,
+    form_type: formType || category || null,
+    version: 1,
+    status: "draft" as const,
+    schema: { fields: fields.map((field) => ({ key: field.key, label: field.label })) },
+  }
+
+  const extendedPayload = {
+    ...basePayload,
+    description: description || null,
+    category: category || null,
+    created_by: session.user.id,
+  }
+
+  let form: { id: string } | null = null
+  let error: { message: string } | null = null
+
+  const primary = await session.supabase
     .from("forms")
-    .insert({
-      org_id: session.organization?.id ?? "",
-      name,
-      form_type: formType || null,
-      version: 1,
-      status: "draft",
-      schema: { fields: fields.map((field) => ({ key: field.key, label: field.label })) },
-    })
+    .insert(extendedPayload)
     .select("id")
     .single()
 
+  if (primary.error) {
+    const fallback = await session.supabase
+      .from("forms")
+      .insert(basePayload)
+      .select("id")
+      .single()
+    form = (fallback.data as { id: string } | null) ?? null
+    error = fallback.error ? { message: fallback.error.message } : null
+  } else {
+    form = (primary.data as { id: string } | null) ?? null
+  }
+
   if (error) return { status: "error", message: error.message }
+  if (!form) return { status: "error", message: "Form was not created." }
 
   const { error: fieldsError } = await session.supabase.from("form_fields").insert(
     fields.map((field, index) => ({
@@ -85,4 +120,88 @@ export async function createFormDefinition(
 
   revalidatePath("/forms")
   return { status: "success", message: `Form “${name}” saved as a draft.` }
+}
+
+export async function setFormStatusAction(
+  formId: string,
+  status: string,
+): Promise<FormActionResult> {
+  const session = await requireOrganization()
+  if (!session.can("forms", "update")) {
+    return { ok: false, message: "You don't have permission to update forms." }
+  }
+  if (!isFormStatus(status)) {
+    return { ok: false, message: "Invalid form status." }
+  }
+
+  const orgId = session.profile.org_id ?? ""
+  const { data: existing, error: loadError } = await session.supabase
+    .from("forms")
+    .select("id, name, status")
+    .eq("id", formId)
+    .eq("org_id", orgId)
+    .maybeSingle()
+
+  if (loadError) return { ok: false, message: loadError.message }
+  if (!existing) return { ok: false, message: "Form not found." }
+
+  if (existing.status === status) {
+    return { ok: true, message: `Form is already ${status}.` }
+  }
+
+  const { error } = await session.supabase
+    .from("forms")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", formId)
+    .eq("org_id", orgId)
+
+  if (error) return { ok: false, message: error.message }
+
+  await session.supabase.rpc("log_audit", {
+    p_module: "forms",
+    p_entity: "forms",
+    p_entity_id: formId,
+    p_action: "update",
+    p_changes: { status: { from: existing.status, to: status }, name: existing.name },
+  })
+
+  revalidatePath("/forms")
+  return { ok: true, message: `Form "${existing.name}" was ${status === "draft" ? "set to draft" : status}.` }
+}
+
+export async function deleteFormAction(formId: string): Promise<FormActionResult> {
+  const session = await requireOrganization()
+  if (!session.can("forms", "delete")) {
+    return { ok: false, message: "You don't have permission to delete forms." }
+  }
+
+  const orgId = session.profile.org_id ?? ""
+  const { data: existing, error: loadError } = await session.supabase
+    .from("forms")
+    .select("id, name")
+    .eq("id", formId)
+    .eq("org_id", orgId)
+    .maybeSingle()
+
+  if (loadError) return { ok: false, message: loadError.message }
+  if (!existing) return { ok: false, message: "Form not found." }
+
+  const { error } = await session.supabase
+    .from("forms")
+    .delete()
+    .eq("id", formId)
+    .eq("org_id", orgId)
+
+  if (error) return { ok: false, message: error.message }
+
+  await session.supabase.rpc("log_audit", {
+    p_module: "forms",
+    p_entity: "forms",
+    p_entity_id: formId,
+    p_action: "delete",
+    p_changes: { name: existing.name },
+  })
+
+  revalidatePath("/forms")
+  return { ok: true, message: `Form "${existing.name}" was deleted.` }
 }

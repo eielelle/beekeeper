@@ -144,6 +144,9 @@ export default async function ModulePage({
                 <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/administration/settings" />}>
                   Settings
                 </Button>
+                <Button size="sm" variant="outline" nativeButton={false} render={<Link href="/administration/numbering" />}>
+                  Numbering
+                </Button>
               </>
             ) : null}
             {slug === "employees" ? (
@@ -187,7 +190,7 @@ export default async function ModulePage({
         </div>
       ) : null}
 
-      {configs.length > 1 ? (
+      {configs.length > 1 && slug !== "accounts" ? (
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b">
           {configs.map((item) => {
             const active = item.key === config.key

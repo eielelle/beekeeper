@@ -129,6 +129,17 @@ export type Database = {
       created_at: string
       updated_at: string
     }>
+    document_numbering: Table<{
+      id: string
+      org_id: string
+      scope: string
+      label: string
+      prefix: string
+      padding: number
+      next_value: number
+      created_at: string
+      updated_at: string
+    }>
     territories: Table<{
       id: string
       org_id: string
@@ -356,6 +367,7 @@ export type Database = {
       account_type_id: string | null
       source_id: string | null
       parent_account_id: string | null
+      account_group_id: string | null
       account_site: string | null
       website: string | null
       is_partner: boolean | null
@@ -420,6 +432,7 @@ export type Database = {
       postal_code: string | null
       remarks: string | null
       source_id: string | null
+      annual_revenue: number | null
     }>
     opportunities: Table<{
       id: string
@@ -958,10 +971,13 @@ export type Database = {
       id: string
       org_id: string
       name: string
+      description: string | null
+      category: string | null
       form_type: string | null
       version: number
       status: string
       schema: Json
+      created_by: string | null
       created_at: string
       updated_at: string
     }>
@@ -1229,6 +1245,15 @@ export type Database = {
       created_at: string
       updated_at: string
     }>
+    account_groups: Table<{
+      id: string
+      org_id: string
+      code: string
+      name: string
+      description: string | null
+      created_at: string
+      updated_at: string
+    }>
     cash_advances: Table<{
       id: string
       org_id: string
@@ -1457,6 +1482,19 @@ export type Database = {
       mark_notifications_read: {
         Args: { p_ids: string[] }
         Returns: undefined
+      }
+      get_document_numbering_previews: {
+        Args: Record<string, never>
+        Returns: { scope: string; preview: string }[]
+      }
+      preview_document_numbering_rule: {
+        Args: {
+          p_scope: string
+          p_prefix: string
+          p_next_value: number
+          p_padding?: number
+        }
+        Returns: string | null
       }
     }
     Enums: Record<string, never>

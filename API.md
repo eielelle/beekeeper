@@ -202,7 +202,7 @@ No body. Returns `{ ok: true, id, deleted_at }`.
 | --- | --- |
 | `accounts` | `account_no`, `name`, `legal_name`, `tax_id`, `owner_id`, `price_list_id`, `payment_term_days`, `credit_limit`, `status`, `account_type_id`, `source_id`, `parent_account_id`, `account_site`, `website`, `is_partner`, `rating`, `industry`, `number_of_employees`, `ownership`, `description` |
 | `contacts` | `account_id`, `first_name`, `last_name`, `title`, `email`, `phone`, `is_primary`, `owner_id`, `phone2`, `date_of_birth`, `source_id`, `parent_contact_id`, `country`, `state`, `city`, `zip`, `description` |
-| `leads` | `company`, `email`, `phone`, `owner_id`, `score`, `location`, `stage_id`, `first_name`, `last_name`, `title`, `industry`, `country`, `region`, `city`, `postal_code`, `remarks`, `source_id` |
+| `leads` | `company`, `email`, `phone`, `owner_id`, `score`, `location`, `stage_id`, `first_name`, `last_name`, `title`, `industry`, `country`, `region`, `city`, `postal_code`, `remarks`, `source_id`, `annual_revenue` |
 | `opportunities` | `account_id`, `opportunity_name`, `stage_id`, `amount`, `close_date`, `owner_id`, `lost_reason`, `email`, `quantity`, `source_id`, `description` |
 | `opportunity-stages` | `name`, `sort_order`, `probability`, `is_won`, `is_lost` |
 | `outlets` | `account_id`, `outlet_code`, `name`, `outlet_type_id`, `tier`, `address`, `territory_id`, `location`, `geofence_radius_m`, `visit_frequency`, `status`, `photos` |

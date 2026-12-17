@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation"
 import { EmployeeFormPage } from "@/components/employee-form-page"
 import { requireOrganization } from "@/lib/auth"
 import { getEntity } from "@/lib/entities/registry"
+import { getNumberingPreviews } from "@/lib/numbering-server"
 
 export default async function NewEmployeePage() {
   const session = await requireOrganization()
@@ -11,5 +12,7 @@ export default async function NewEmployeePage() {
   const config = getEntity("employees")
   if (!config) notFound()
 
-  return <EmployeeFormPage config={config} />
+  const numberingPreviews = await getNumberingPreviews(session)
+
+  return <EmployeeFormPage config={config} numberingPreviews={numberingPreviews} />
 }

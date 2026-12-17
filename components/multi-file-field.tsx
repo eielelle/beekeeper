@@ -15,6 +15,7 @@ export function MultiFileField({
   value,
   bucket,
   entityKey,
+  accept,
   onChange,
 }: {
   id: string
@@ -23,6 +24,7 @@ export function MultiFileField({
   value: string
   bucket: string
   entityKey: string
+  accept?: string
   onChange: (value: string) => void
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -86,6 +88,7 @@ export function MultiFileField({
         id={id}
         type="file"
         multiple
+        accept={accept}
         className="hidden"
         onChange={(event) => {
           const files = Array.from(event.target.files ?? [])
