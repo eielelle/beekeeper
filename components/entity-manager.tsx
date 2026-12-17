@@ -1175,7 +1175,7 @@ export function EntityManager({
 
       <Drawer open={formOpen} onOpenChange={setFormOpen}>
         <DrawerContent className="gap-5 p-4 sm:max-w-xl">
-          <DrawerHeader className="p-0">
+          <DrawerHeader className="p-0 pr-8">
             <DrawerTitle>
               {editing ? `Edit ${config.singular}` : `New ${config.singular}`}
             </DrawerTitle>
@@ -1197,7 +1197,7 @@ export function EntityManager({
             }
           />
 
-          <DrawerFooter className="p-0">
+          <DrawerFooter className="p-0 pt-4">
             <Button
               variant="outline"
               size="sm"
