@@ -463,5 +463,12 @@ await expectValue(
   [product.id],
   "BAT-0003",
 )
+await expectValue(
+  "lead annual revenue column exists",
+  `select data_type from information_schema.columns
+   where table_schema = 'public' and table_name = 'leads' and column_name = 'annual_revenue'`,
+  [],
+  "numeric",
+)
 
 await db.close()

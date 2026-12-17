@@ -432,6 +432,7 @@ export type Database = {
       postal_code: string | null
       remarks: string | null
       source_id: string | null
+      annual_revenue: number | null
     }>
     opportunities: Table<{
       id: string

@@ -2630,6 +2630,12 @@ export const generatedEntities: Record<string, EntityConfig> = {
         "label": "Source Id",
         "type": "text",
         "required": false
+      },
+      {
+        "name": "annual_revenue",
+        "label": "Annual Revenue",
+        "type": "number",
+        "required": false
       }
     ],
     "columns": [

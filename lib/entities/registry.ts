@@ -237,6 +237,7 @@ const fieldOverrides: Record<string, Record<string, Partial<FieldDef>>> = {
     },
     postal_code: { label: "Zip Code" },
     industry: { autocomplete: "industry" },
+    annual_revenue: { label: "Annual Revenue" },
     country: { autocomplete: "country" },
     region: { autocomplete: "region" },
     city: { autocomplete: "city" },
@@ -335,6 +336,7 @@ const displayColumns: Record<string, string[]> = {
     "stage_id",
     "source_id",
     "industry",
+    "annual_revenue",
   ],
   opportunities: [
     "opportunity_name",

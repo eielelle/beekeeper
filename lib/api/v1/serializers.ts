@@ -69,6 +69,7 @@ export async function serialize(resource: string, rows: Row[], ctx: ApiContext):
           owner_name: employeeName(ctx, row.owner_id),
           phone: row.phone ?? null,
           email: row.email ?? null,
+          annual_revenue: dec(row.annual_revenue, 2),
           remarks: row.remarks ?? null,
           notes: row.remarks ?? null,
           ...geo(row.location),

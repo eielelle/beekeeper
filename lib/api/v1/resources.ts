@@ -42,7 +42,7 @@ const CLIENT_UUID_TABLES = new Set(["visits", "attendances", "expenses", "orders
 const ALLOWED: Record<string, string[]> = {
   accounts: ["id", "org_id", "account_no", "name", "legal_name", "tax_id", "owner_id", "price_list_id", "payment_term_days", "credit_limit", "status", "account_type_id", "source_id", "parent_account_id", "account_site", "website", "is_partner", "rating", "industry", "number_of_employees", "ownership", "description"],
   contacts: ["id", "org_id", "account_id", "first_name", "last_name", "title", "email", "phone", "is_primary", "owner_id", "phone2", "date_of_birth", "source_id", "parent_contact_id", "country", "state", "city", "zip", "description"],
-  leads: ["id", "org_id", "company", "email", "phone", "owner_id", "score", "location", "converted_account_id", "converted_at", "stage_id", "first_name", "last_name", "title", "industry", "country", "region", "city", "postal_code", "remarks", "source_id"],
+  leads: ["id", "org_id", "company", "email", "phone", "owner_id", "score", "location", "converted_account_id", "converted_at", "stage_id", "first_name", "last_name", "title", "industry", "country", "region", "city", "postal_code", "remarks", "source_id", "annual_revenue"],
   opportunities: ["id", "org_id", "account_id", "opportunity_name", "stage_id", "amount", "close_date", "owner_id", "lost_reason", "email", "quantity", "source_id", "description"],
   "opportunity-stages": ["id", "org_id", "name", "sort_order", "probability", "is_won", "is_lost"],
   outlets: ["id", "org_id", "account_id", "outlet_code", "name", "outlet_type_id", "tier", "address", "territory_id", "location", "geofence_radius_m", "visit_frequency", "status", "photos"],
