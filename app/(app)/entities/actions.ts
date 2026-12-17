@@ -219,7 +219,9 @@ export async function saveChildRow(
   }
 
   try {
-    const data = validateValues(config, values, isCreate)
+    const data = validateValues(config, values, isCreate, {
+      timeZone: session.organization?.timezone,
+    })
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const table = (session.supabase as any).from(config.table)
     const { error } = isCreate

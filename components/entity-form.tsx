@@ -5,6 +5,7 @@ import { FileField } from "@/components/file-field"
 import { Field } from "@/components/form-field"
 import { MasterDataSelect } from "@/components/master-data-select"
 import { MultiFileField } from "@/components/multi-file-field"
+import { OperationsDateTimePicker } from "@/components/operations-datetime-picker"
 import { OutletLocationPicker } from "@/components/outlet-location-picker"
 import { SearchableRelationCombobox } from "@/components/searchable-relation-combobox"
 import { Input } from "@/components/ui/input"
@@ -43,6 +44,7 @@ export function EntityForm({
   relationOptions,
   relationLabels,
   fullPage = false,
+  isEditing = false,
 }: {
   config: EntityConfig
   values: Record<string, unknown>
@@ -52,7 +54,12 @@ export function EntityForm({
   relationLabels?: Record<string, string>
   /** Render without the compact scroll container used inside sheets. */
   fullPage?: boolean
+  /** True when editing an existing record (keeps historical dates editable). */
+  isEditing?: boolean
 }) {
+  const now = new Date()
+  const todayLocalDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
+  const currentLocalMonth = todayLocalDate.slice(0, 7)
   return (
     <div
       className={
@@ -250,6 +257,52 @@ export function EntityForm({
           )
         }
 
+        if (config.key === "visit_plans" && field.name === "plan_month") {
+          const monthValue = value ? value.slice(0, 7) : ""
+          return (
+            <Field
+              key={field.name}
+              id={field.name}
+              label={fieldDisplayLabel(field)}
+              hint={field.hint}
+              className={field.wide ? "sm:col-span-2" : undefined}
+            >
+              <Input
+                id={field.name}
+                name={field.name}
+                type="month"
+                min={!isEditing ? currentLocalMonth : undefined}
+                value={monthValue}
+                onChange={(event) => {
+                  const next = event.target.value
+                  onChange(field.name, next ? `${next}-01` : "")
+                }}
+                required={field.required}
+                aria-describedby={describedBy}
+                className="[color-scheme:light] dark:[color-scheme:dark]"
+              />
+            </Field>
+          )
+        }
+
+        if (
+          config.key === "visits" &&
+          (field.name === "check_in_at" || field.name === "check_out_at")
+        ) {
+          return (
+            <OperationsDateTimePicker
+              key={field.name}
+              id={field.name}
+              label={fieldDisplayLabel(field)}
+              hint={field.hint}
+              value={value}
+              disabled={field.readOnly}
+              onChange={(next) => onChange(field.name, next)}
+              className={field.wide ? "sm:col-span-2" : undefined}
+            />
+          )
+        }
+
         return (
           <Field
             key={field.name}
@@ -272,12 +325,22 @@ export function EntityForm({
                         ? "email"
                         : "text"
               }
+              min={
+                config.key === "visits" && field.name === "planned_date" && !isEditing
+                  ? todayLocalDate
+                  : undefined
+              }
               step={field.type === "number" ? "any" : undefined}
               value={value}
               onChange={(event) => onChange(field.name, event.target.value)}
               placeholder={field.placeholder}
               required={field.required}
               aria-describedby={describedBy}
+              className={
+                config.key === "visits" && field.name === "planned_date"
+                  ? "[color-scheme:light] dark:[color-scheme:dark]"
+                  : undefined
+              }
             />
           </Field>
         )
