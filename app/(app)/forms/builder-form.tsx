@@ -51,7 +51,13 @@ export function FormBuilder() {
         <Field id="name" label="Form name">
           <Input id="name" name="name" placeholder="Shelf audit" required />
         </Field>
-        <Field id="form_type" label="Form type" hint="e.g. audit, survey, checklist">
+        <Field id="category" label="Category" hint="e.g. audit, survey, checklist">
+          <Input id="category" name="category" placeholder="Audit" />
+        </Field>
+        <Field id="description" label="Description" className="sm:col-span-2">
+          <Input id="description" name="description" placeholder="Briefly describe what this form is for" />
+        </Field>
+        <Field id="form_type" label="Form type (legacy)" hint="Optional; defaults to category">
           <Input id="form_type" name="form_type" placeholder="audit" />
         </Field>
       </div>

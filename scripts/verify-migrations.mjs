@@ -182,4 +182,293 @@ const isolationPass = visible.rows[0].n === 1
 console.log(`${isolationPass ? "PASS" : "FAIL"} tenant isolation: ${visible.rows[0].n} organizations visible`)
 if (!isolationPass) process.exitCode = 1
 
+// ---------------------------------------------------------------------------
+// Document numbering: defaults, generation, explicit values, read-only
+// updates, collision skipping, tenant isolation and batch numbering.
+// ---------------------------------------------------------------------------
+async function expectValue(label, query, params, expected) {
+  const { rows } = await db.query(query, params)
+  const value = rows.length ? Object.values(rows[0])[0] : undefined
+  const pass = value === expected
+  console.log(`${pass ? "PASS" : "FAIL"} ${label}: ${value}`)
+  if (!pass) process.exitCode = 1
+  return rows[0]
+}
+
+const otherOrg = await db.query(
+  `select id from public.organizations where code = 'OTHER'`,
+)
+const otherOrgId = otherOrg.rows[0].id
+
+await expectValue(
+  "numbering rules seeded for first org",
+  `select count(*)::int as n from public.document_numbering where org_id = $1`,
+  [orgId],
+  29,
+)
+await expectValue(
+  "numbering rules seeded for new org",
+  `select count(*)::int as n from public.document_numbering where org_id = $1`,
+  [otherOrgId],
+  29,
+)
+await expectValue(
+  "numbering triggers attached",
+  `select count(*)::int as n from pg_trigger
+   where tgname = 'apply_document_numbering' and not tgisinternal`,
+  [],
+  29,
+)
+await expectValue(
+  "explicit seeded code preserved",
+  `select code from public.uoms where org_id = $1 and name = 'Pieces'`,
+  [orgId],
+  "PCS",
+)
+await expectValue(
+  "explicit seeded warehouse code preserved",
+  `select code from public.warehouses where org_id = $1 and name = 'Main Warehouse'`,
+  [orgId],
+  "MAIN",
+)
+
+const blankSource = await expectValue(
+  "blank code auto-generates",
+  `insert into public.account_sources (org_id, code, name)
+   values ($1, '   ', 'Blank code') returning code, id`,
+  [orgId],
+  "ACS-0001",
+)
+await expectValue(
+  "generated code is read-only on update",
+  `update public.account_sources set code = 'HACKED', name = 'Renamed'
+   where id = $1 returning code`,
+  [blankSource.id],
+  "ACS-0001",
+)
+await expectValue(
+  "explicit code preserved on insert",
+  `insert into public.account_sources (org_id, code, name)
+   values ($1, 'ACS-0002', 'Explicit') returning code`,
+  [orgId],
+  "ACS-0002",
+)
+await expectValue(
+  "generated code skips existing value",
+  `insert into public.account_sources (org_id, name)
+   values ($1, 'Auto after explicit') returning code`,
+  [orgId],
+  "ACS-0003",
+)
+await expectValue(
+  "sequence advances past collisions",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'account_sources.code'`,
+  [orgId],
+  4,
+)
+
+await db.query(
+  `update public.document_numbering
+      set prefix = 'SRC', next_value = 42
+    where org_id = $1 and scope = 'account_sources.code'`,
+  [orgId],
+)
+await expectValue(
+  "custom prefix and next number apply",
+  `insert into public.account_sources (org_id, name)
+   values ($1, 'Custom rule') returning code`,
+  [orgId],
+  "SRC-0042",
+)
+await expectValue(
+  "sequence increments after generation",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'account_sources.code'`,
+  [orgId],
+  43,
+)
+await db.query(`set role authenticated`)
+await expectValue(
+  "numbering preview available to authenticated user",
+  `select preview from public.get_document_numbering_previews()
+   where scope = 'account_sources.code'`,
+  [],
+  "SRC-0043",
+)
+await db.query(`reset role`)
+await expectValue(
+  "numbering preview does not consume sequence",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'account_sources.code'`,
+  [orgId],
+  43,
+)
+
+await expectValue(
+  "explicit code at preview value is preserved",
+  `insert into public.account_sources (org_id, code, name)
+   values ($1, 'SRC-0043', 'Taken preview code') returning code`,
+  [orgId],
+  "SRC-0043",
+)
+await db.query(`set role authenticated`)
+await expectValue(
+  "numbering preview skips existing code",
+  `select preview from public.get_document_numbering_previews()
+   where scope = 'account_sources.code'`,
+  [],
+  "SRC-0044",
+)
+await expectValue(
+  "rule preview skips existing code",
+  `select public.preview_document_numbering_rule(
+     'account_sources.code', 'SRC', 43, 4
+   ) as preview`,
+  [],
+  "SRC-0044",
+)
+await db.query(`reset role`)
+await expectValue(
+  "numbering preview still does not consume sequence",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'account_sources.code'`,
+  [orgId],
+  43,
+)
+await expectValue(
+  "generation skips previewed code",
+  `insert into public.account_sources (org_id, name)
+   values ($1, 'Skip taken preview') returning code`,
+  [orgId],
+  "SRC-0044",
+)
+await expectValue(
+  "sequence advances past skipped code",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'account_sources.code'`,
+  [orgId],
+  45,
+)
+
+await expectValue(
+  "explicit outlet code is preserved",
+  `insert into public.outlets (org_id, outlet_code, name)
+   values ($1, 'OUT-0001', 'Existing outlet') returning outlet_code`,
+  [orgId],
+  "OUT-0001",
+)
+await db.query(
+  `update public.document_numbering
+      set prefix = 'OUT', next_value = 1
+    where org_id = $1 and scope = 'outlets.outlet_code'`,
+  [orgId],
+)
+await db.query(`set role authenticated`)
+await expectValue(
+  "outlet preview skips used code",
+  `select preview from public.get_document_numbering_previews()
+   where scope = 'outlets.outlet_code'`,
+  [],
+  "OUT-0002",
+)
+await expectValue(
+  "outlet rule preview skips used code",
+  `select public.preview_document_numbering_rule(
+     'outlets.outlet_code', 'OUT', 1, 4
+   ) as preview`,
+  [],
+  "OUT-0002",
+)
+await db.query(`reset role`)
+await expectValue(
+  "outlet preview does not consume sequence",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'outlets.outlet_code'`,
+  [orgId],
+  1,
+)
+await expectValue(
+  "outlet generation skips used code",
+  `insert into public.outlets (org_id, name)
+   values ($1, 'Auto outlet') returning outlet_code`,
+  [orgId],
+  "OUT-0002",
+)
+await expectValue(
+  "outlet sequence advances past skipped code",
+  `select next_value::int as n from public.document_numbering
+   where org_id = $1 and scope = 'outlets.outlet_code'`,
+  [orgId],
+  3,
+)
+
+await expectValue(
+  "other org keeps independent sequence",
+  `insert into public.account_sources (org_id, name)
+   values ($1, 'Other org') returning code`,
+  [otherOrgId],
+  "ACS-0001",
+)
+await db.query(
+  `update public.document_numbering
+      set next_value = 10000
+    where org_id = $1 and scope = 'bdf_areas.code'`,
+  [orgId],
+)
+await expectValue(
+  "padding does not truncate long sequences",
+  `insert into public.bdf_areas (org_id, name) values ($1, 'Large seq') returning code`,
+  [orgId],
+  "BDA-10000",
+)
+
+const product = await expectValue(
+  "product SKU auto-generates",
+  `insert into public.products (org_id, base_uom_id, name)
+   select $1, id, 'Numbered product' from public.uoms
+    where org_id = $1 and code = 'PCS'
+   returning sku, id`,
+  [orgId],
+  "SKU-0001",
+)
+await expectValue(
+  "product SKU is read-only on update",
+  `update public.products set sku = 'HACKED' where id = $1 returning sku`,
+  [product.id],
+  "SKU-0001",
+)
+const batch = await expectValue(
+  "batch number auto-generates",
+  `insert into public.batches (product_id) values ($1) returning batch_no, id`,
+  [product.id],
+  "BAT-0001",
+)
+await expectValue(
+  "batch number is read-only on update",
+  `update public.batches set batch_no = 'HACKED' where id = $1 returning batch_no`,
+  [batch.id],
+  "BAT-0001",
+)
+await expectValue(
+  "explicit batch number preserved",
+  `insert into public.batches (product_id, batch_no)
+   values ($1, 'BAT-0002') returning batch_no`,
+  [product.id],
+  "BAT-0002",
+)
+await expectValue(
+  "batch number skips existing value",
+  `insert into public.batches (product_id) values ($1) returning batch_no`,
+  [product.id],
+  "BAT-0003",
+)
+await expectValue(
+  "lead annual revenue column exists",
+  `select data_type from information_schema.columns
+   where table_schema = 'public' and table_name = 'leads' and column_name = 'annual_revenue'`,
+  [],
+  "numeric",
+)
+
 await db.close()
