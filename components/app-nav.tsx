@@ -57,7 +57,6 @@ export function AppNav({
   const [attendanceOpen, setAttendanceOpen] = React.useState(false)
   const [leavesOpen, setLeavesOpen] = React.useState(false)
   const [leavesConfigOpen, setLeavesConfigOpen] = React.useState(false)
-
   const showEmployee = allowed.has("employees")
   const showAttendance = allowed.has("attendance")
   const showLeaves = allowed.has("leaves")
@@ -148,13 +147,16 @@ export function AppNav({
             <ul className="space-y-px">
               {modules.map((module) => {
                 const active =
-                  pathname === `/${module.slug}` || pathname.startsWith(`/${module.slug}/`)
+                  module.slug === "trucking"
+                    ? pathname === "/logistics/trucking" || pathname === "/trucking"
+                    : pathname === `/${module.slug}` || pathname.startsWith(`/${module.slug}/`)
                 const Icon = module.icon
+                const href = module.slug === "trucking" ? "/logistics/trucking" : `/${module.slug}`
 
                 return (
                   <li key={module.slug}>
                     <Link
-                      href={`/${module.slug}`}
+                      href={href}
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={cn(

@@ -28,6 +28,7 @@ const fieldOrder: Record<string, string[]> = {
 const hiddenFields: Record<string, string[]> = {
   users: ["is_super_admin"],
   _all: ["client_uuid", "synced_at"],
+  truckings: ["is_deleted"],
   organizations: ["settings"],
   approvals: ["remarks"],
   // Superseded by the employment-type master and per-address location fields.
@@ -80,6 +81,21 @@ const activeStatusField: Partial<FieldDef> = {
 }
 
 const fieldOverrides: Record<string, Record<string, Partial<FieldDef>>> = {
+  truckings: {
+    name: { label: "Truck Name", required: true },
+    model: { label: "Model" },
+    plate_number: { label: "Plate Number", required: true },
+    capacity: { label: "Capacity", required: true },
+    unit_of_volume_id: {
+      label: "Unit of Volume",
+      type: "relation",
+      required: true,
+      relation: { table: "uoms", field: "id", labelField: "name" },
+    },
+    remarks: { label: "Remarks", type: "textarea", wide: true },
+    is_active: { label: "Active" },
+    is_deleted: { label: "Deleted", readOnly: true },
+  },
   departments: {
     manager_id: {
       label: "Manager",
@@ -329,6 +345,14 @@ const virtualColumns: Record<string, string[]> = {
 }
 
 const displayColumns: Record<string, string[]> = {
+  truckings: [
+    "name",
+    "model",
+    "plate_number",
+    "capacity",
+    "unit_of_volume_id",
+    "is_active",
+  ],
   users: ["full_name", "email", "status", "last_login_at"],
   roles: ["name", "description"],
   organizations: ["name", "code", "timezone", "currency_code"],
@@ -469,6 +493,34 @@ const childOverrides: Record<string, boolean> = {
  * of generated.ts doesn't drop it.
  */
 const manualEntities: Record<string, EntityConfig> = {
+  truckings: {
+    key: "truckings",
+    module: "trucking",
+    title: "Trucking",
+    singular: "Truck",
+    table: "truckings",
+    fields: [
+      { name: "name", label: "Name", type: "text", required: true, notNull: true },
+      { name: "model", label: "Model", type: "text", required: false },
+      { name: "plate_number", label: "Plate Number", type: "text", required: true, notNull: true },
+      { name: "capacity", label: "Capacity", type: "number", required: false, notNull: true, hasDefault: true },
+      {
+        name: "unit_of_volume_id",
+        label: "Unit of Volume",
+        type: "relation",
+        required: false,
+        relation: { table: "uoms", field: "id", labelField: "name" },
+      },
+      { name: "remarks", label: "Remarks", type: "textarea", required: false, wide: true },
+      { name: "is_active", label: "Is Active", type: "checkbox", required: false, notNull: true, hasDefault: true },
+      { name: "is_deleted", label: "Is Deleted", type: "checkbox", required: false, notNull: true, hasDefault: true, readOnly: true },
+    ],
+    columns: ["name", "model", "plate_number", "capacity", "unit_of_volume_id", "is_active"],
+    searchColumns: ["name", "model", "plate_number"],
+    defaultOrder: "created_at",
+    readOnly: false,
+    tenantScoped: true,
+  },
   employment_types: {
     key: "employment_types",
     module: "employees",
@@ -1572,7 +1624,10 @@ export function getEntity(key: string) {
 }
 
 export function entitiesForModule(module: string): EntityConfig[] {
-  const keys = moduleViewEntities[module] ?? moduleEntities[module] ?? []
+  const manualModuleEntities: Record<string, string[]> = {
+    trucking: ["truckings"],
+  }
+  const keys = moduleViewEntities[module] ?? moduleEntities[module] ?? manualModuleEntities[module] ?? []
   return keys
     .map((key) => entities[key])
     .filter(
