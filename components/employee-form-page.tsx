@@ -3,13 +3,15 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { LoaderCircleIcon } from "lucide-react"
+import { CopyIcon, LoaderCircleIcon } from "lucide-react"
 
 import { EntityForm } from "@/components/entity-form"
 import { initialFormValues } from "@/lib/entities/initial-values"
+import { validateEmployeeValues } from "@/lib/entities/employee-validation"
 import { FormError } from "@/components/form-message"
 import { Button } from "@/components/ui/button"
 import {
+  fetchNumberingPreviewsAction,
   fetchRelationOptions,
   saveEntityAction,
 } from "@/app/(app)/entities/actions"
@@ -112,6 +114,14 @@ const FORM_GROUPS: { title: string; description?: string; fields: string[] }[] =
   },
 ]
 
+const ADDRESS_FIELD_PAIRS = [
+  ["present_address", "permanent_address"],
+  ["present_province", "permanent_province"],
+  ["present_city_municipality", "permanent_city_municipality"],
+  ["present_barangay", "permanent_barangay"],
+  ["present_zip_code", "permanent_zip_code"],
+] as const
+
 export function EmployeeFormPage({
   config,
   employeeId,
@@ -131,7 +141,16 @@ export function EmployeeFormPage({
     Record<string, { value: string; label: string }[]>
   >({})
   const [error, setError] = React.useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({})
+  const [touchedFields, setTouchedFields] = React.useState<Record<string, boolean>>({})
+  const [submitted, setSubmitted] = React.useState(false)
   const [pending, startTransition] = React.useTransition()
+  const liveFieldErrors = validateEmployeeValues(config, values)
+  const visibleFieldErrors = Object.fromEntries(
+    Object.entries(liveFieldErrors).filter(
+      ([name]) => submitted || touchedFields[name],
+    ),
+  )
 
   const sections = React.useMemo(() => {
     const byName = new Map(config.fields.map((field) => [field.name, field]))
@@ -170,7 +189,17 @@ export function EmployeeFormPage({
     })
   }, [config])
 
-  function save() {
+  function save(addAnother = false) {
+    setSubmitted(true)
+    const validationErrors = validateEmployeeValues(config, values)
+    if (Object.keys(validationErrors).length) {
+      setError("Please correct the highlighted fields.")
+      toast.error("Please correct the highlighted fields.")
+      return
+    }
+    setError(null)
+    setFieldErrors({})
+
     startTransition(async () => {
       toast.loading("Saving employee...", { id: "employee-save" })
       try {
@@ -179,6 +208,28 @@ export function EmployeeFormPage({
         if (!result.ok) {
           toast.error(result.error ?? "Could not save this record.")
           setError(result.error ?? "Could not save this record.")
+          setFieldErrors(result.fieldErrors ?? {})
+          return
+        }
+        if (addAnother && !employeeId) {
+          toast.success(`${config.singular} saved.`)
+          let previews: NumberingPreviews | undefined
+          try {
+            previews = (await fetchNumberingPreviewsAction()).previews
+          } catch (caught) {
+            const message =
+              caught instanceof Error
+                ? caught.message
+                : "Could not load the next employee number."
+            toast.error(
+              `Employee saved, but the next employee number could not be refreshed: ${message}`,
+            )
+          }
+          setValues(initialFormValues(config, null, previews))
+          setFieldErrors({})
+          setTouchedFields({})
+          setSubmitted(false)
+          setError(null)
           return
         }
         toast.success(`${config.singular} saved.`)
@@ -191,6 +242,29 @@ export function EmployeeFormPage({
         toast.error(message)
         setError(message)
       }
+    })
+  }
+
+  function copyPresentAddress() {
+    setValues((current) => {
+      const next = { ...current }
+      for (const [presentField, permanentField] of ADDRESS_FIELD_PAIRS) {
+        next[permanentField] = current[presentField] ?? ""
+      }
+      return next
+    })
+    setTouchedFields((current) => ({
+      ...current,
+      ...Object.fromEntries(
+        ADDRESS_FIELD_PAIRS.map(([, permanentField]) => [permanentField, true]),
+      ),
+    }))
+    setFieldErrors((current) => {
+      const next = { ...current }
+      for (const [, permanentField] of ADDRESS_FIELD_PAIRS) {
+        delete next[permanentField]
+      }
+      return next
     })
   }
 
@@ -216,23 +290,45 @@ export function EmployeeFormPage({
         {sections.map((section) => (
           <section key={section.title} className="overflow-hidden rounded-lg border bg-card">
             <header className="border-b bg-muted/20 px-5 py-3">
-              <h2 className="text-xs font-medium">{section.title}</h2>
-              {section.description ? (
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {section.description}
-                </p>
-              ) : null}
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-xs font-medium">{section.title}</h2>
+                  {section.description ? (
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {section.description}
+                    </p>
+                  ) : null}
+                </div>
+                {section.title === "Permanent address" ? (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={copyPresentAddress}
+                    aria-label="Copy present address to permanent address"
+                  >
+                    <CopyIcon />
+                    Copy present address
+                  </Button>
+                ) : null}
+              </div>
             </header>
             <div className="p-5">
               <EntityForm
                 config={{ ...config, fields: section.fields }}
                 values={values}
+                fieldErrors={{ ...visibleFieldErrors, ...fieldErrors }}
                 relationOptions={relationOptions}
                 relationLabels={initialRow?.__labels}
                 fullPage
-                onChange={(name, value) =>
+                onChange={(name, value) => {
+                  setTouchedFields((current) => ({ ...current, [name]: true }))
+                  setFieldErrors((current) => {
+                    const next = { ...current }
+                    delete next[name]
+                    return next
+                  })
                   setValues((current) => ({ ...current, [name]: value }))
-                }
+                }}
               />
             </div>
           </section>
@@ -243,10 +339,21 @@ export function EmployeeFormPage({
         <Button variant="outline" size="sm" onClick={() => router.back()}>
           Cancel
         </Button>
-        <Button size="sm" onClick={save} disabled={pending}>
-          {pending ? <LoaderCircleIcon className="animate-spin" /> : null}
-          Save
-        </Button>
+        {employeeId ? (
+          <Button
+            size="sm"
+            onClick={() => save()}
+            disabled={pending}
+          >
+            {pending ? <LoaderCircleIcon className="animate-spin" /> : null}
+            Save
+          </Button>
+        ) : (
+          <Button size="sm" onClick={() => save(true)} disabled={pending}>
+            {pending ? <LoaderCircleIcon className="animate-spin" /> : null}
+            Save &amp; Add Another
+          </Button>
+        )}
       </div>
     </div>
   )

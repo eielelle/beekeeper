@@ -142,6 +142,30 @@
     }
 }
 
+.theme-select {
+    color: var(--foreground);
+    color-scheme: light;
+    background-color: var(--background);
+}
+.dark .theme-select {
+    color-scheme: dark;
+}
+.theme-select:hover {
+    color: var(--foreground);
+    background-color: var(--muted);
+}
+.theme-select option,
+.theme-select optgroup {
+    color: var(--popover-foreground);
+    background-color: var(--background);
+}
+.theme-select option:hover,
+.theme-select option:focus,
+.theme-select option:checked {
+    color: var(--accent-foreground);
+    background-color: var(--accent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

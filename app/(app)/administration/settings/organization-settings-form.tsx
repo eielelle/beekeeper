@@ -41,7 +41,7 @@ export function OrganizationSettingsForm({
             id="timezone"
             name="timezone"
             defaultValue={timezone}
-            className="h-8 w-full rounded-none border border-input bg-transparent px-2 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring dark:bg-input/30"
+            className="theme-select h-8 w-full rounded-none border border-input px-2 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring"
           >
             {!timezones.includes(timezone) ? (
               <option value={timezone}>{timezone}</option>

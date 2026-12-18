@@ -65,6 +65,12 @@ import {
 } from "@/components/ui/drawer"
 import { Input } from "@/components/ui/input"
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
+import {
   convertLeadEntityAction,
   deleteEntityAction,
   fetchEntities,
@@ -1308,6 +1314,7 @@ export function EntityManager({
                         className="px-3 py-2 text-right whitespace-nowrap"
                         onClick={(event) => event.stopPropagation()}
                       >
+                        <TooltipProvider>
                         {rowViewPhoto ? (
                           <Button
                             variant="ghost"
@@ -1325,22 +1332,46 @@ export function EntityManager({
                           </Button>
                         ) : null}
                         {config.key === "employees" && row.id ? (
-                          <Link
-                            href={`/employees/201/${row.id}`}
-                            aria-label="View 201 file"
-                            className="inline-flex size-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                          >
-                            <FileTextIcon className="size-3.5" />
-                          </Link>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Link
+                                  href={`/employees/201/${row.id}`}
+                                  aria-label="View 201 file"
+                                  className="inline-flex size-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                />
+                              }
+                            >
+                              <FileTextIcon className="size-3.5" />
+                            </TooltipTrigger>
+                            <TooltipContent>View 201 file</TooltipContent>
+                          </Tooltip>
                         ) : null}
                         {childCount > 0 && row.id ? (
-                          <Link
-                            href={`/${config.module}/${config.key}/${row.id}`}
-                            aria-label="Manage related records"
-                            className="inline-flex size-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                          >
-                            <LayersIcon className="size-3.5" />
-                          </Link>
+                          config.key === "employees" ? (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Link
+                                    href={`/${config.module}/${config.key}/${row.id}`}
+                                    aria-label="Manage employee details"
+                                    className="inline-flex size-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                  />
+                                }
+                              >
+                                <LayersIcon className="size-3.5" />
+                              </TooltipTrigger>
+                              <TooltipContent>Manage employee details</TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <Link
+                              href={`/${config.module}/${config.key}/${row.id}`}
+                              aria-label="Manage related records"
+                              className="inline-flex size-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            >
+                              <LayersIcon className="size-3.5" />
+                            </Link>
+                          )
                         ) : null}
                         {config.key === "leads" ? (
                           <DropdownMenu>
@@ -1395,29 +1426,66 @@ export function EntityManager({
                           </DropdownMenu>
                         ) : null}
                         {canUpdate ? (
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            onClick={() =>
-                              config.key === "employees" && row.id
-                                ? router.push(`/employees/${row.id}/edit`)
-                                : openForm(row)
-                            }
-                            aria-label={`Edit ${config.singular}`}
-                          >
-                            <PencilIcon />
-                          </Button>
+                          config.key === "employees" ? (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    onClick={() =>
+                                      config.key === "employees" && row.id
+                                        ? router.push(`/employees/${row.id}/edit`)
+                                        : openForm(row)
+                                    }
+                                    aria-label="Edit employee"
+                                  />
+                                }
+                              >
+                                <PencilIcon />
+                              </TooltipTrigger>
+                              <TooltipContent>Edit employee</TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={() => openForm(row)}
+                              aria-label={`Edit ${config.singular}`}
+                            >
+                              <PencilIcon />
+                            </Button>
+                          )
                         ) : null}
                         {canDelete ? (
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            onClick={() => setDeleting(row)}
-                            aria-label={`Delete ${config.singular}`}
-                          >
-                            <Trash2Icon />
-                          </Button>
+                          config.key === "employees" ? (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    onClick={() => setDeleting(row)}
+                                    aria-label="Delete employee"
+                                  />
+                                }
+                              >
+                                <Trash2Icon />
+                              </TooltipTrigger>
+                              <TooltipContent>Delete employee</TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={() => setDeleting(row)}
+                              aria-label={`Delete ${config.singular}`}
+                            >
+                              <Trash2Icon />
+                            </Button>
+                          )
                         ) : null}
+                        </TooltipProvider>
                       </td>
                     ) : null}
                   </tr>
