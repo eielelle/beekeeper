@@ -51,6 +51,7 @@ export function AutocompleteField({
   country,
   region,
   disabled,
+  required,
   onChange,
 }: {
   kind: "country" | "region" | "city" | "industry"
@@ -59,6 +60,7 @@ export function AutocompleteField({
   country?: string
   region?: string
   disabled?: boolean
+  required?: boolean
   onChange: (value: string) => void
 }) {
   const id = `autocomplete-${kind}`
@@ -98,7 +100,7 @@ export function AutocompleteField({
   }, [kind, country, region])
 
   return (
-    <Field id={id} label={label}>
+    <Field id={id} label={label} required={required}>
       <Combobox
         items={options}
         value={value || null}

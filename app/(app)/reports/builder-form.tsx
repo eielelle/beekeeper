@@ -19,7 +19,7 @@ export function ReportBuilderForm() {
 
   return (
     <form action={formAction} noValidate className="grid max-w-2xl gap-4">
-      <Field id="name" label="Report name">
+      <Field id="name" label="Report name" required>
         <Input id="name" name="name" placeholder="Visit compliance by rep" required />
       </Field>
 

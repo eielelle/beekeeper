@@ -19,7 +19,7 @@ export function LoginForm({ next }: { next?: string }) {
     <form action={formAction} noValidate className="grid gap-4">
       <input type="hidden" name="next" value={next ?? "/dashboard"} />
 
-      <Field id="email" label="Work email" error={state.fieldErrors?.email}>
+      <Field id="email" label="Work email" required error={state.fieldErrors?.email}>
         <Input
           id="email"
           name="email"
@@ -36,7 +36,7 @@ export function LoginForm({ next }: { next?: string }) {
 
       <Field
         id="password"
-        label="Password"
+        label="Password" required
         error={state.fieldErrors?.password}
         action={
           <Link

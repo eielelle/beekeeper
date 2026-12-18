@@ -16,6 +16,7 @@ export function MultiFileField({
   bucket,
   entityKey,
   accept,
+  required,
   onChange,
 }: {
   id: string
@@ -25,6 +26,7 @@ export function MultiFileField({
   bucket: string
   entityKey: string
   accept?: string
+  required?: boolean,
   onChange: (value: string) => void
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null)

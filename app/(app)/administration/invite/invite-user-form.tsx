@@ -15,11 +15,11 @@ export function InviteUserForm({ roles }: { roles: { value: string; label: strin
 
   return (
     <form action={formAction} noValidate className="grid max-w-md gap-4">
-      <Field id="fullName" label="Full name">
+      <Field id="fullName" label="Full name" required>
         <Input id="fullName" name="fullName" autoComplete="name" placeholder="Amara Okafor" required />
       </Field>
 
-      <Field id="email" label="Work email">
+      <Field id="email" label="Work email" required>
         <Input
           id="email"
           name="email"
@@ -30,7 +30,7 @@ export function InviteUserForm({ roles }: { roles: { value: string; label: strin
         />
       </Field>
 
-      <Field id="roleId" label="Role" hint="You can change the role after they accept.">
+      <Field id="roleId" label="Role" required hint="You can change the role after they accept.">
         <select
           id="roleId"
           name="roleId"

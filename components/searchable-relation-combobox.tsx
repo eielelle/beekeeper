@@ -24,6 +24,7 @@ export function SearchableRelationCombobox({
   value,
   selectedLabel,
   disabled,
+  required,
   className,
   onChange,
 }: {
@@ -33,6 +34,7 @@ export function SearchableRelationCombobox({
   value: string
   selectedLabel?: string
   disabled?: boolean
+  required?: boolean
   className?: string
   onChange: (value: string) => void
 }) {
@@ -88,7 +90,7 @@ export function SearchableRelationCombobox({
   const filteredItems = results
 
   return (
-    <Field id={id} label={label} className={className}>
+    <Field id={id} label={label} required={required} className={className}>
       <Combobox
         items={items}
         filteredItems={filteredItems}

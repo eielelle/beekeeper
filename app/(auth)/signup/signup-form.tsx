@@ -49,7 +49,7 @@ export function SignupForm() {
 
   return (
     <form action={formAction} noValidate className="grid gap-4">
-      <Field id="fullName" label="Full name" error={state.fieldErrors?.fullName}>
+      <Field id="fullName" label="Full name" required error={state.fieldErrors?.fullName}>
         <Input
           id="fullName"
           name="fullName"
@@ -61,7 +61,7 @@ export function SignupForm() {
         />
       </Field>
 
-      <Field id="email" label="Work email" error={state.fieldErrors?.email}>
+      <Field id="email" label="Work email" required error={state.fieldErrors?.email}>
         <Input
           id="email"
           name="email"
@@ -78,7 +78,7 @@ export function SignupForm() {
 
       <Field
         id="password"
-        label="Password"
+        label="Password" required
         hint="At least 8 characters."
         error={state.fieldErrors?.password}
       >
@@ -96,7 +96,7 @@ export function SignupForm() {
 
       <Field
         id="confirmPassword"
-        label="Confirm password"
+        label="Confirm password" required
         error={state.fieldErrors?.confirmPassword}
       >
         <PasswordInput

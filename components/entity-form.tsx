@@ -87,6 +87,7 @@ export function EntityForm({
                 key={field.name}
                 id={field.name}
                 label={fieldDisplayLabel(field)}
+                required={field.required}
                 hint={field.hint}
                 className={field.wide ? "sm:col-span-2" : undefined}
               >
@@ -139,6 +140,7 @@ export function EntityForm({
                 key={field.name}
                 id={field.name}
                 label={fieldDisplayLabel(field)}
+                required={field.required}
                 hint={field.hint}
                 value={value}
                 bucket={field.storageBucket ?? "attachments"}
@@ -155,6 +157,7 @@ export function EntityForm({
                 key={field.name}
                 id={field.name}
                 label={fieldDisplayLabel(field)}
+                required={field.required}
                 hint={field.hint}
                 value={value}
                 bucket={field.storageBucket ?? "attachments"}
@@ -180,6 +183,7 @@ export function EntityForm({
                   className="size-3.5 accent-[var(--primary)]"
                 />
                 {fieldDisplayLabel(field)}
+                {field.required ? <span className="ml-0.5 text-destructive">*</span> : null}
               </label>
             )
           }
@@ -190,6 +194,7 @@ export function EntityForm({
                 key={field.name}
                 id={field.name}
                 label={fieldDisplayLabel(field)}
+                required={field.required}
                 hint={
                   field.hint ??
                   (field.type === "json" ? "Enter valid JSON." : undefined)
@@ -216,6 +221,7 @@ export function EntityForm({
                 key={field.name}
                 kind={field.autocomplete}
                 label={fieldDisplayLabel(field)}
+                required={field.required}
                 value={value}
                 country={String(values.country ?? "")}
                 region={String(values.region ?? "")}
@@ -232,6 +238,7 @@ export function EntityForm({
                 fieldName={field.name}
                 typeCode={field.masterDataType}
                 label={fieldDisplayLabel(field)}
+                required={field.required}
                 value={value}
                 disabled={field.readOnly}
                 onChange={(next) => onChange(field.name, next)}
@@ -246,6 +253,7 @@ export function EntityForm({
                 entityKey={config.key}
                 fieldName={field.name}
                 label={fieldDisplayLabel(field)}
+                required={field.required}
                 value={value}
                 selectedLabel={relationLabels?.[field.name]}
                 disabled={field.readOnly}
@@ -269,6 +277,7 @@ export function EntityForm({
                 key={field.name}
                 id={field.name}
                 label={fieldDisplayLabel(field)}
+                required={field.required}
                 hint={field.hint}
                 className={field.wide ? "sm:col-span-2" : undefined}
               >
@@ -303,6 +312,7 @@ export function EntityForm({
                 key={field.name}
                 id={field.name}
                 label={fieldDisplayLabel(field)}
+                required={field.required}
                 hint={field.hint}
                 className={field.wide ? "sm:col-span-2" : undefined}
               >
@@ -333,6 +343,7 @@ export function EntityForm({
                 key={field.name}
                 id={field.name}
                 label={fieldDisplayLabel(field)}
+                required={field.required}
                 hint={field.hint}
                 value={value}
                 disabled={field.readOnly}
@@ -347,6 +358,7 @@ export function EntityForm({
               key={field.name}
               id={field.name}
               label={fieldDisplayLabel(field)}
+              required={field.required}
               hint={field.hint}
               className={field.wide ? "sm:col-span-2" : undefined}
             >
