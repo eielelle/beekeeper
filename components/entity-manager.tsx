@@ -1358,22 +1358,28 @@ export function EntityManager({
                               <MoreHorizontalIcon />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-56">
-                              {!row.converted_at && canUpdate ? (
+                              {canUpdate && (!row.converted_account || !row.converted_contact || !row.converted_opportunity) ? (
                                 <>
                                   <DropdownMenuSub>
                                     <DropdownMenuSubTrigger>
                                       Convert to
                                     </DropdownMenuSubTrigger>
                                     <DropdownMenuSubContent>
-                                      <DropdownMenuItem onClick={() => openConvertDialog(row, "opportunity")}>
-                                        Opportunity
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem onClick={() => openConvertDialog(row, "contact")}>
-                                        Contact
-                                      </DropdownMenuItem>
-                                      <DropdownMenuItem onClick={() => openConvertDialog(row, "account")}>
-                                        Account
-                                      </DropdownMenuItem>
+                                      {!row.converted_opportunity ? (
+                                        <DropdownMenuItem onClick={() => openConvertDialog(row, "opportunity")}>
+                                          Opportunity
+                                        </DropdownMenuItem>
+                                      ) : null}
+                                      {!row.converted_contact ? (
+                                        <DropdownMenuItem onClick={() => openConvertDialog(row, "contact")}>
+                                          Contact
+                                        </DropdownMenuItem>
+                                      ) : null}
+                                      {!row.converted_account ? (
+                                        <DropdownMenuItem onClick={() => openConvertDialog(row, "account")}>
+                                          Account
+                                        </DropdownMenuItem>
+                                      ) : null}
                                     </DropdownMenuSubContent>
                                   </DropdownMenuSub>
                                   <DropdownMenuItem onClick={() => row.id && router.push(`/leads/${row.id}/convert`)}>
@@ -1388,7 +1394,7 @@ export function EntityManager({
                                   Duplicate
                                 </DropdownMenuItem>
                               ) : null}
-                              {!canCreate && (row.converted_at || !canUpdate) ? (
+                              {!canCreate && !((canUpdate && (!row.converted_account || !row.converted_contact || !row.converted_opportunity))) ? (
                                 <DropdownMenuItem disabled>No actions available</DropdownMenuItem>
                               ) : null}
                             </DropdownMenuContent>
