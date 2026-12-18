@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import type { NestedNode, TreeOptions } from "apextree"
+import { useTheme } from "next-themes"
 
 type OrgDepartment = {
   id: string
@@ -165,54 +166,67 @@ export function OrgChart({
   employees: OrgEmployee[]
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null)
+  const { resolvedTheme } = useTheme()
   const data = React.useMemo(
     () => buildTree(organizationName, departments, employees),
     [organizationName, departments, employees]
   )
 
   React.useEffect(() => {
+    if (!resolvedTheme || !containerRef.current) return
+
     let disposed = false
     let tree: InstanceType<typeof import("apextree")["ApexTree"]> | null = null
-
-    const options: Partial<TreeOptions> = {
-      direction: "top",
-      contentKey: "data",
-      viewPortWidth: 1600,
-      viewPortHeight: 1000,
-      maxZoomNodeSpan: 14,
-      nodeWidth: 180,
-      nodeHeight: 84,
-      childrenSpacing: 50,
-      siblingSpacing: 16,
-      paddingX: 40,
-      paddingY: 40,
-      edgeStyle: "curved",
-      edgeColor: "#cbd5e1",
-      nodeBGColor: "#ffffff",
-      borderRadius: "8px",
-      borderColor: "#e2e8f0",
-      enableToolbar: true,
-      enableSearch: true,
-      enableZoomPan: true,
-      nodeTemplate: (content) => {
-        const node = content as NodeData
-        const subtitle = node.subtitle
-          ? `<span style="font-size:9px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(node.subtitle)}</span>`
-          : ""
-        return `<div style="display:flex;align-items:center;gap:8px;padding:8px;box-sizing:border-box;height:100%;font-family:inherit;">
-          <span style="display:flex;width:32px;height:32px;flex:0 0 32px;align-items:center;justify-content:center;border-radius:50%;background:${escapeHtml(node.accentColor)};color:#ffffff;font-size:11px;font-weight:600;">${escapeHtml(node.initials)}</span>
-          <span style="display:flex;flex-direction:column;min-width:0;text-align:left;">
-            <span style="font-size:12px;font-weight:600;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(node.name)}</span>
-            <span style="font-size:10px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(node.title)}</span>
-            ${subtitle}
-          </span>
-        </div>`
-      },
-    }
 
     void (async () => {
       const { ApexTree } = await import("apextree")
       if (disposed || !containerRef.current) return
+
+      const cardColor = "var(--card)"
+      const foregroundColor = "var(--foreground)"
+      const mutedForegroundColor = "var(--muted-foreground)"
+      const borderColor = "var(--border)"
+      const ringColor = "var(--ring)"
+      const options: Partial<TreeOptions> = {
+        theme: resolvedTheme === "dark" ? "dark" : "light",
+        direction: "top",
+        contentKey: "data",
+        viewPortWidth: 1600,
+        viewPortHeight: 1000,
+        maxZoomNodeSpan: 14,
+        nodeWidth: 180,
+        nodeHeight: 84,
+        childrenSpacing: 50,
+        siblingSpacing: 16,
+        paddingX: 40,
+        paddingY: 40,
+        edgeStyle: "curved",
+        edgeColor: borderColor,
+        edgeColorHover: ringColor,
+        nodeBGColor: cardColor,
+        nodeBGColorHover: cardColor,
+        borderRadius: "8px",
+        borderColor,
+        borderColorHover: ringColor,
+        enableToolbar: true,
+        enableSearch: true,
+        enableZoomPan: true,
+        nodeTemplate: (content) => {
+          const node = content as NodeData
+          const subtitle = node.subtitle
+            ? `<span style="font-size:9px;color:${escapeHtml(mutedForegroundColor)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(node.subtitle)}</span>`
+            : ""
+          return `<div style="display:flex;align-items:center;gap:8px;padding:8px;box-sizing:border-box;height:100%;font-family:inherit;">
+            <span style="display:flex;width:32px;height:32px;flex:0 0 32px;align-items:center;justify-content:center;border-radius:50%;background:${escapeHtml(node.accentColor)};color:#ffffff;font-size:11px;font-weight:600;">${escapeHtml(node.initials)}</span>
+            <span style="display:flex;flex-direction:column;min-width:0;text-align:left;">
+              <span style="font-size:12px;font-weight:600;color:${escapeHtml(foregroundColor)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(node.name)}</span>
+              <span style="font-size:10px;color:${escapeHtml(mutedForegroundColor)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(node.title)}</span>
+              ${subtitle}
+            </span>
+          </div>`
+        },
+      }
+
       const license = process.env.NEXT_PUBLIC_APEXTREE_LICENSE
       if (license) ApexTree.setLicense(license)
       tree = new ApexTree(containerRef.current, options)
@@ -224,7 +238,7 @@ export function OrgChart({
       disposed = true
       tree?.destroy()
     }
-  }, [data])
+  }, [data, resolvedTheme])
 
   return <div ref={containerRef} className="min-h-[420px] w-full" />
 }
