@@ -147,11 +147,9 @@ export function AppNav({
             <ul className="space-y-px">
               {modules.map((module) => {
                 const active =
-                  module.slug === "trucking"
-                    ? pathname === "/logistics/trucking" || pathname === "/trucking"
-                    : pathname === `/${module.slug}` || pathname.startsWith(`/${module.slug}/`)
+                  pathname === `/${module.slug}` || pathname.startsWith(`/${module.slug}/`)
                 const Icon = module.icon
-                const href = module.slug === "trucking" ? "/logistics/trucking" : `/${module.slug}`
+                const href = `/${module.slug}`
 
                 return (
                   <li key={module.slug}>
