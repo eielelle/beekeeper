@@ -120,7 +120,6 @@ export async function multiConvertLeadAction(input: {
 
     const updatePayload: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
-      converted_at: (lead.converted_at as string | null) ?? new Date().toISOString(),
     }
     if (accountId) updatePayload.converted_account_id = accountId
     if (contactId) updatePayload.converted_contact_id = contactId
