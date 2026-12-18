@@ -359,6 +359,48 @@ export async function saveOrderWithItems(
       }
     })
 
+    // Enforce UOM selection against product UOM group definitions and block incomplete products.
+    const productIds = [...new Set(sanitizedItems.map((item) => item.product_id).filter(Boolean))]
+    if (productIds.length) {
+      const { data: products, error: productsError } = await supabase
+        .from("products")
+        .select("id, name, uom_group_id, base_uom_id, default_uom_id")
+        .in("id", productIds)
+        .eq("org_id", session.profile.org_id)
+      if (productsError) return { ok: false, error: productsError.message }
+      const productRows = (products ?? []) as Array<{ id: string; name: string | null; uom_group_id: string | null; base_uom_id: string | null; default_uom_id: string | null }>
+      const byId = new Map(productRows.map((p) => [String(p.id), p]))
+      for (const pid of productIds) {
+        const p = byId.get(String(pid))
+        if (!p) return { ok: false, error: "A selected product was not found." }
+        if (!p.uom_group_id || !(p.default_uom_id ?? p.base_uom_id)) {
+          return { ok: false, error: `Product "${p.name ?? pid}" is incomplete for UOM setup (missing UOM group/default UOM).` }
+        }
+      }
+      const groupIds = [...new Set(productRows.map((p) => String(p.uom_group_id)).filter(Boolean))]
+      const { data: defs, error: defsError } = await supabase
+        .from("uom_group_definitions")
+        .select("uom_group_id, alt_uom_id, base_uom_id")
+        .in("uom_group_id", groupIds)
+        .eq("org_id", session.profile.org_id)
+      if (defsError) return { ok: false, error: defsError.message }
+      const allowedByGroup = new Map<string, Set<string>>()
+      for (const d of (defs ?? []) as Array<{ uom_group_id: string; alt_uom_id: string; base_uom_id: string }>) {
+        const g = String(d.uom_group_id)
+        const set = allowedByGroup.get(g) ?? new Set<string>()
+        set.add(String(d.alt_uom_id)); set.add(String(d.base_uom_id))
+        allowedByGroup.set(g, set)
+      }
+      for (const item of sanitizedItems) {
+        const p = byId.get(String(item.product_id))
+        if (!p) continue
+        const allowed = new Set<string>([String((p.default_uom_id ?? p.base_uom_id)), ...(allowedByGroup.get(String(p.uom_group_id)) ?? [])])
+        if (!allowed.has(String(item.uom_id))) {
+          return { ok: false, error: `Selected UOM is not allowed for product "${p.name ?? item.product_id}".` }
+        }
+      }
+    }
+
     const subtotal = sanitizedItems.reduce((sum, item) => sum + item.quantity * item.unit_price, 0)
     const discountTotal = sanitizedItems.reduce((sum, item) => sum + item.discount_amount, 0)
     const taxTotal = sanitizedItems.reduce((sum, item) => sum + item.tax_amount, 0)
@@ -689,3 +731,134 @@ export async function convertLeadAction(input: {
 
 
 
+
+
+export async function fetchProductUomsAction(productId: string, _purpose: "sales" | "purchase" | "all" = "all") {
+  const session = await requireSession()
+  if (!session.profile.org_id) return { options: [] as { value: string; label: string }[], defaultUomId: null as string | null }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = session.supabase as any
+  const { data: product } = await db.from("products").select("id, uom_group_id, base_uom_id, default_uom_id").eq("id", productId).eq("org_id", session.profile.org_id).maybeSingle()
+  if (!product?.uom_group_id) return { options: [], defaultUomId: product?.base_uom_id ?? null }
+  const { data: defs } = await db
+    .from("uom_group_definitions")
+    .select("alt_uom_id, base_uom_id")
+    .eq("uom_group_id", product.uom_group_id)
+    .eq("org_id", session.profile.org_id)
+  const ids = new Set<string>()
+  if ((product.default_uom_id ?? product.base_uom_id)) ids.add(String((product.default_uom_id ?? product.base_uom_id)))
+  for (const d of (defs ?? []) as Array<{ alt_uom_id: string; base_uom_id: string }>) {
+    ids.add(String(d.alt_uom_id)); ids.add(String(d.base_uom_id))
+  }
+  const idList = [...ids]
+  if (!idList.length) return { options: [], defaultUomId: null }
+  const { data: uoms } = await db.from("uoms").select("id,name,code").in("id", idList).eq("org_id", session.profile.org_id)
+  const labelById = new Map<string, string>()
+  for (const u of (uoms ?? []) as Array<{ id: string; name: string; code: string }>) {
+    labelById.set(String(u.id), u.code ? u.code + " - " + u.name : u.name)
+  }
+  const options = idList.map((id) => ({ value: id, label: labelById.get(id) ?? id }))
+  return { options, defaultUomId: (product.default_uom_id ?? product.base_uom_id) ? String((product.default_uom_id ?? product.base_uom_id)) : (options[0]?.value ?? null) }
+}
+
+export async function fetchProductSalesUomsAction(productId: string) {
+  return fetchProductUomsAction(productId, "sales")
+}
+
+
+export async function fetchUomGroupDefinitionsAction(uomGroupId: string) {
+  const session = await requireSession()
+  if (!session.profile.org_id) return { rows: [] as any[] }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = session.supabase as any
+  const { data, error } = await db
+    .from("uom_group_definitions")
+    .select("id, alt_qty, alt_uom_id, base_qty, base_uom_id")
+    .eq("org_id", session.profile.org_id)
+    .eq("uom_group_id", uomGroupId)
+    .order("created_at", { ascending: true })
+  if (error) return { rows: [], error: error.message }
+  return { rows: data ?? [] }
+}
+
+export async function saveUomGroupDefinitionsAction(uomGroupId: string, rows: Array<{ id?: string; alt_qty: number; alt_uom_id: string; base_qty: number; base_uom_id: string }>) {
+  const session = await requireSession()
+  if (!session.can("products", "update")) return { ok: false, error: "You don't have permission to update products." }
+  if (!session.profile.org_id) return { ok: false, error: "Organization not found." }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = session.supabase as any
+
+  // Validate group belongs to org
+  const { data: group } = await db.from("uom_groups").select("id").eq("id", uomGroupId).eq("org_id", session.profile.org_id).maybeSingle()
+  if (!group) return { ok: false, error: "UOM Group not found." }
+
+  const cleaned = rows.map((r) => ({
+    id: r.id || undefined,
+    alt_qty: Number(r.alt_qty),
+    alt_uom_id: String(r.alt_uom_id || ""),
+    base_qty: Number(r.base_qty),
+    base_uom_id: String(r.base_uom_id || ""),
+  }))
+  for (const r of cleaned) {
+    if (!(r.alt_qty > 0) || !(r.base_qty > 0)) return { ok: false, error: "Alt Qty and Base Qty must be greater than 0." }
+    if (!r.alt_uom_id || !r.base_uom_id) return { ok: false, error: "Alt UOM and Base UOM are required." }
+  }
+
+  // Replace strategy: delete removed, upsert existing/new
+  const { data: existing } = await db.from("uom_group_definitions").select("id").eq("org_id", session.profile.org_id).eq("uom_group_id", uomGroupId)
+  const existingIds = new Set(((existing ?? []) as Array<{id:string}>).map((r) => String(r.id)))
+  const keepIds = new Set(cleaned.map((r) => r.id).filter(Boolean) as string[])
+  const toDelete = [...existingIds].filter((id) => !keepIds.has(id))
+  if (toDelete.length) {
+    const { error } = await db.from("uom_group_definitions").delete().in("id", toDelete).eq("org_id", session.profile.org_id).eq("uom_group_id", uomGroupId)
+    if (error) return { ok: false, error: error.message }
+  }
+
+  for (const r of cleaned) {
+    const payload = {
+      org_id: session.profile.org_id,
+      uom_group_id: uomGroupId,
+      alt_qty: r.alt_qty,
+      alt_uom_id: r.alt_uom_id,
+      base_qty: r.base_qty,
+      base_uom_id: r.base_uom_id,
+      updated_at: new Date().toISOString(),
+    }
+    if (r.id && existingIds.has(r.id)) {
+      const { error } = await db.from("uom_group_definitions").update(payload).eq("id", r.id).eq("org_id", session.profile.org_id)
+      if (error) return { ok: false, error: error.message }
+    } else {
+      const { error } = await db.from("uom_group_definitions").insert(payload)
+      if (error) return { ok: false, error: error.message }
+    }
+  }
+
+  revalidatePath("/products/uom-groups")
+  return { ok: true }
+}
+
+
+export async function fetchUomGroupUomsAction(uomGroupId: string) {
+  const session = await requireSession()
+  if (!session.profile.org_id || !uomGroupId) return { options: [] as { value: string; label: string }[] }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = session.supabase as any
+  const { data: defs, error } = await db
+    .from("uom_group_definitions")
+    .select("base_uom_id")
+    .eq("uom_group_id", uomGroupId)
+    .eq("org_id", session.profile.org_id)
+  if (error) return { options: [], error: error.message }
+  const ids = new Set<string>()
+  for (const d of (defs ?? []) as Array<{ base_uom_id: string }>) {
+    if (d.base_uom_id) ids.add(String(d.base_uom_id))
+  }
+  const idList = [...ids]
+  if (!idList.length) return { options: [] as { value: string; label: string }[] }
+  const { data: uoms } = await db.from("uoms").select("id,name,code").in("id", idList).eq("org_id", session.profile.org_id)
+  const labelById = new Map<string, string>()
+  for (const u of (uoms ?? []) as Array<{ id: string; name: string; code: string }>) {
+    labelById.set(String(u.id), u.code ? u.code + " - " + u.name : u.name)
+  }
+  return { options: idList.map((id) => ({ value: id, label: labelById.get(id) ?? id })) }
+}

@@ -77,8 +77,12 @@ import {
   fetchCurrentOwnerIdAction,
   fetchMasterDataOptions,
   fetchNumberingPreviewsAction,
+  fetchProductUomsAction,
   fetchRelationOptions,
+  fetchUomGroupDefinitionsAction,
+  fetchUomGroupUomsAction,
   saveEntityAction,
+  saveUomGroupDefinitionsAction,
 } from "@/app/(app)/entities/actions"
 import { mapValues } from "@/lib/entities/convert-mapping"
 import { getEntity } from "@/lib/entities/registry"
@@ -401,9 +405,47 @@ export function EntityManager({
   const [convertValues, setConvertValues] = React.useState<Record<string, unknown>>({})
   const [convertRelationOptions, setConvertRelationOptions] = React.useState<Record<string, { value: string; label: string }[]>>({})
   const [convertRelationLabels, setConvertRelationLabels] = React.useState<Record<string, string>>({})
+  const [definitionsGroup, setDefinitionsGroup] = React.useState<EntityRow | null>(null)
+  const [definitionRows, setDefinitionRows] = React.useState<Array<{ id?: string; alt_qty: string; alt_uom_id: string; base_qty: string; base_uom_id: string }>>([])
+  const [uomOptions, setUomOptions] = React.useState<Array<{ value: string; label: string }>>([])
   const [pending, startTransition] = React.useTransition()
   const router = useRouter()
   const formRequestRef = React.useRef(0)
+
+  // Product-aware UOM filtering for price list items (v2: from UOM group definitions).
+  React.useEffect(() => {
+    if (config.key !== "price_list_items") return
+    const productId = String(values.product_id ?? "")
+    if (!productId) return
+    let cancelled = false
+    void fetchProductUomsAction(productId, "all").then((res) => {
+      if (cancelled) return
+      setRelationOptions((current) => ({ ...current, uom_id: res.options ?? [] }))
+    })
+    return () => { cancelled = true }
+  }, [config.key, values.product_id])
+
+  // Product form: Default UOM must come from selected UOM Group definitions.
+  React.useEffect(() => {
+    if (config.key !== "products") return
+    const groupId = String(values.uom_group_id ?? "")
+    if (!groupId) {
+      setRelationOptions((current) => ({ ...current, default_uom_id: [] }))
+      return
+    }
+    let cancelled = false
+    void fetchUomGroupUomsAction(groupId).then((res) => {
+      if (cancelled) return
+      const options = res.options ?? []
+      setRelationOptions((current) => ({ ...current, default_uom_id: options }))
+      setValues((current) => {
+        const currentUom = String(current.default_uom_id ?? "")
+        if (currentUom && options.some((o) => o.value === currentUom)) return current
+        return { ...current, default_uom_id: options[0]?.value ?? "" }
+      })
+    })
+    return () => { cancelled = true }
+  }, [config.key, values.uom_group_id])
 
   const childCount = childEntitiesFor(config.key).length
   const pageCount = Math.max(1, Math.ceil(total / limit))
@@ -546,14 +588,17 @@ export function EntityManager({
         ])
         if (relationFields.length) {
           toast.dismiss("form-options")
-          setRelationOptions(
-            Object.fromEntries(
-              relationFields.map((field, index) => [
-                field.name,
-                results[index]?.options ?? [],
-              ])
-            )
+          const nextOptions = Object.fromEntries(
+            relationFields.map((field, index) => [
+              field.name,
+              results[index]?.options ?? [],
+            ])
           )
+          // For products, Default UOM options come only from selected UOM Group definitions.
+          if (config.key === "products") {
+            nextOptions.default_uom_id = []
+          }
+          setRelationOptions(nextOptions)
         }
         if (previewResult && formRequestRef.current === requestId) {
           setNumberingPreviews(previewResult.previews)
@@ -623,14 +668,17 @@ export function EntityManager({
         ])
         if (relationFields.length) {
           toast.dismiss("form-options")
-          setRelationOptions(
-            Object.fromEntries(
-              relationFields.map((field, index) => [
-                field.name,
-                results[index]?.options ?? [],
-              ])
-            )
+          const nextOptions = Object.fromEntries(
+            relationFields.map((field, index) => [
+              field.name,
+              results[index]?.options ?? [],
+            ])
           )
+          // For products, Default UOM options come only from selected UOM Group definitions.
+          if (config.key === "products") {
+            nextOptions.default_uom_id = []
+          }
+          setRelationOptions(nextOptions)
         }
         if (previewResult && formRequestRef.current === requestId) {
           setNumberingPreviews(previewResult.previews)
@@ -651,6 +699,63 @@ export function EntityManager({
     }
 
     setFormOpen(true)
+  }
+
+  async function openUomGroupDefinitions(row: EntityRow) {
+    if (!row.id) return
+    setError(null)
+    toast.loading("Loading UOM definitions...", { id: "uom-defs" })
+    const [defsRes, optsRes] = await Promise.all([
+      fetchUomGroupDefinitionsAction(String(row.id)),
+      fetchRelationOptions("uom_group_definitions", "alt_uom_id"),
+    ])
+    toast.dismiss("uom-defs")
+    setUomOptions(optsRes.options ?? [])
+    const rows = ((defsRes.rows ?? []) as Array<any>).map((r) => ({
+      id: String(r.id),
+      alt_qty: String(r.alt_qty ?? ""),
+      alt_uom_id: String(r.alt_uom_id ?? ""),
+      base_qty: String(r.base_qty ?? ""),
+      base_uom_id: String(r.base_uom_id ?? ""),
+    }))
+    setDefinitionRows(rows.length ? rows : [{ alt_qty: "1", alt_uom_id: "", base_qty: "1", base_uom_id: "" }])
+    setDefinitionsGroup(row)
+  }
+
+  function updateDefinitionRow(index: number, key: "alt_qty" | "alt_uom_id" | "base_qty" | "base_uom_id", value: string) {
+    setDefinitionRows((current) => current.map((r, i) => (i === index ? { ...r, [key]: value } : r)))
+  }
+
+  function addDefinitionRow() {
+    setDefinitionRows((current) => [...current, { alt_qty: "1", alt_uom_id: "", base_qty: "1", base_uom_id: "" }])
+  }
+
+  function removeDefinitionRow(index: number) {
+    setDefinitionRows((current) => (current.length === 1 ? [] : current.filter((_, i) => i !== index)))
+  }
+
+  async function saveDefinitions() {
+    if (!definitionsGroup?.id) return
+    setError(null)
+    startTransition(async () => {
+      const payload = definitionRows
+        .filter((r) => r.alt_uom_id || r.base_uom_id || r.alt_qty || r.base_qty)
+        .map((r) => ({
+          id: r.id,
+          alt_qty: Number(r.alt_qty),
+          alt_uom_id: r.alt_uom_id,
+          base_qty: Number(r.base_qty),
+          base_uom_id: r.base_uom_id,
+        }))
+      const res = await saveUomGroupDefinitionsAction(String(definitionsGroup.id), payload)
+      if (!res.ok) {
+        setError(res.error ?? "Could not save UOM group definitions.")
+        return
+      }
+      toast.success("UOM group definitions saved.")
+      setDefinitionsGroup(null)
+      setDefinitionRows([])
+    })
   }
 
   function openConvertDialog(
@@ -1373,6 +1478,26 @@ export function EntityManager({
                             </Link>
                           )
                         ) : null}
+                        {config.key === "uom_groups" ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  aria-label={`UOM group actions for ${String(row.name ?? row.code ?? row.id ?? "row")}`}
+                                />
+                              }
+                            >
+                              <MoreHorizontalIcon />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-56">
+                              <DropdownMenuItem onClick={() => void openUomGroupDefinitions(row)}>
+                                UOM Group Definitions
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : null}
                         {config.key === "leads" ? (
                           <DropdownMenu>
                             <DropdownMenuTrigger
@@ -1613,9 +1738,41 @@ export function EntityManager({
             relationOptions={relationOptions}
             relationLabels={editing?.__labels ?? formRelationLabels}
             isEditing={Boolean(editing)}
-            onChange={(name, value) =>
+            onChange={(name, value) => {
               setValues((current) => ({ ...current, [name]: value }))
-            }
+              if (config.key === "price_list_items" && name === "product_id") {
+                if (!value) {
+                  setRelationOptions((current) => ({ ...current, uom_id: [] }))
+                  setValues((current) => ({ ...current, uom_id: "" }))
+                  return
+                }
+                void fetchProductUomsAction(value, "all").then((res) => {
+                  setRelationOptions((current) => ({ ...current, uom_id: res.options ?? [] }))
+                  setValues((current) => {
+                    const currentUom = String(current.uom_id ?? "")
+                    const allowed = new Set((res.options ?? []).map((o) => o.value))
+                    if (currentUom && allowed.has(currentUom)) return current
+                    return { ...current, uom_id: res.defaultUomId ?? "" }
+                  })
+                })
+              }
+              if (config.key === "products" && name === "uom_group_id") {
+                setValues((current) => ({ ...current, default_uom_id: "" }))
+                if (!value) {
+                  setRelationOptions((current) => ({ ...current, default_uom_id: [] }))
+                  return
+                }
+                void fetchUomGroupUomsAction(value).then((res) => {
+                  const options = res.options ?? []
+                  setRelationOptions((current) => ({ ...current, default_uom_id: options }))
+                  setValues((current) => {
+                    const currentUom = String(current.default_uom_id ?? "")
+                    if (currentUom && options.some((o) => o.value === currentUom)) return current
+                    return { ...current, default_uom_id: options[0]?.value ?? "" }
+                  })
+                })
+              }
+            }}
           />
 
           <DrawerFooter className="p-0 pt-4">
@@ -1665,6 +1822,79 @@ export function EntityManager({
               Delete
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(definitionsGroup)} onOpenChange={(open) => { if (!open) { setDefinitionsGroup(null); setDefinitionRows([]) } }}>
+        <DialogContent className="sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>UOM Group Definitions</DialogTitle>
+            <DialogDescription>
+              {definitionsGroup ? `Group: ${String(definitionsGroup.name ?? definitionsGroup.code ?? "")}` : "Define conversions for this UOM group."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="overflow-x-auto border">
+            <table className="w-full text-xs">
+              <thead className="bg-muted/40">
+                <tr className="border-b">
+                  <th className="px-2 py-2 text-left font-medium">Alt Qty</th>
+                  <th className="px-2 py-2 text-left font-medium">Alt UOM</th>
+                  <th className="px-2 py-2 text-center font-medium">=</th>
+                  <th className="px-2 py-2 text-left font-medium">Base Qty</th>
+                  <th className="px-2 py-2 text-left font-medium">Base UOM</th>
+                  <th className="px-2 py-2 text-right font-medium">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {definitionRows.map((row, index) => (
+                  <tr key={row.id ?? `new-${index}`} className="border-b last:border-b-0">
+                    <td className="px-2 py-1.5">
+                      <Input type="number" min="0" step="any" value={row.alt_qty} onChange={(e) => updateDefinitionRow(index, "alt_qty", e.target.value)} className="h-8" />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <select value={row.alt_uom_id} onChange={(e) => updateDefinitionRow(index, "alt_uom_id", e.target.value)} className="theme-select h-8 w-full min-w-0 rounded-none border border-input px-2 text-xs outline-none">
+                        <option value="">Select UOM</option>
+                        {uomOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </select>
+                    </td>
+                    <td className="px-2 py-1.5 text-center text-muted-foreground">=</td>
+                    <td className="px-2 py-1.5">
+                      <Input type="number" min="0" step="any" value={row.base_qty} onChange={(e) => updateDefinitionRow(index, "base_qty", e.target.value)} className="h-8" />
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <select value={row.base_uom_id} onChange={(e) => updateDefinitionRow(index, "base_uom_id", e.target.value)} className="theme-select h-8 w-full min-w-0 rounded-none border border-input px-2 text-xs outline-none">
+                        <option value="">Select UOM</option>
+                        {uomOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                      </select>
+                    </td>
+                    <td className="px-2 py-1.5 text-right">
+                      <Button type="button" variant="ghost" size="icon-xs" onClick={() => removeDefinitionRow(index)} aria-label="Remove row">
+                        <Trash2Icon />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+                {definitionRows.length === 0 ? (
+                  <tr><td colSpan={6} className="px-2 py-6 text-center text-muted-foreground">No definitions. Add a row.</td></tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={addDefinitionRow}>
+              <PlusIcon data-icon="inline-start" />
+              Add row
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" onClick={() => { setDefinitionsGroup(null); setDefinitionRows([]) }}>Cancel</Button>
+              <Button type="button" onClick={() => void saveDefinitions()} disabled={pending}>
+                {pending ? <LoaderCircleIcon data-icon="inline-start" className="animate-spin" /> : null}
+                Save
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

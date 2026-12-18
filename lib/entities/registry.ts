@@ -1,4 +1,4 @@
-﻿import { isAutoNumberedField } from "@/lib/numbering"
+import { isAutoNumberedField } from "@/lib/numbering"
 import { generatedEntities, moduleEntities } from "./generated"
 import type { EntityConfig, FieldDef } from "./types"
 
@@ -434,7 +434,7 @@ const displayColumns: Record<string, string[]> = {
   ],
   outlet_types: ["code", "name", "description", "sort_order", "status"],
   outlet_territories: ["name", "level", "parent_id"],
-  products: ["sku", "name", "brand_id", "product_type_id", "is_active"],
+  products: ["sku", "name", "brand_id", "product_type_id", "uom_group_id", "default_uom_id", "is_active"],
   orders: [
     "order_no",
     "order_date",
@@ -1590,6 +1590,43 @@ export const entities: Record<string, EntityConfig> = Object.fromEntries(
         if (photosIdx >= 0 && photosIdx !== fields.length - 1) {
           const [photosField] = fields.splice(photosIdx, 1)
           fields.push(photosField)
+        }
+      }
+
+      if (key === "products") {
+        const ensure = (name: string, def: FieldDef) => {
+          if (!fields.some((f) => f.name === name)) fields.push(def)
+        }
+        ensure("uom_group_id", {
+          name: "uom_group_id",
+          label: "UOM Group",
+          type: "relation",
+          required: true,
+          notNull: true,
+          relation: { table: "uom_groups", field: "id", labelField: "name" },
+        })
+        ensure("default_uom_id", {
+          name: "default_uom_id",
+          label: "Default UOM",
+          type: "relation",
+          required: true,
+          notNull: false,
+          relation: { table: "uoms", field: "id", labelField: "name" },
+        })
+        // Hide legacy base_uom_id if present
+        const baseIdx = fields.findIndex((f) => f.name === "base_uom_id")
+        if (baseIdx >= 0) fields[baseIdx] = { ...fields[baseIdx], hidden: true, required: false }
+        // Re-apply ordering for injected fields
+        const orderedNames2 = fieldOrder[key]
+        if (orderedNames2) {
+          fields.sort((a, b) => {
+            const ai = orderedNames2.indexOf(a.name)
+            const bi = orderedNames2.indexOf(b.name)
+            if (ai === -1 && bi === -1) return 0
+            if (ai === -1) return 1
+            if (bi === -1) return -1
+            return ai - bi
+          })
         }
       }
 
