@@ -50,6 +50,7 @@ export function EntityForm({
     >
       {config.fields
         .filter((field: FieldDef) => {
+          if (field.hidden) return false
           const condition = field.showWhenRelation
           if (!condition) return true
           const selected = String(values[condition.field] ?? "")

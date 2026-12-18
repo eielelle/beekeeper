@@ -155,6 +155,32 @@ export type Database = {
       org_id: string
       code: string
       name: string
+      length: number | null
+      width: number | null
+      height: number | null
+      volume: number | null
+      weight: number | null
+      created_at: string
+      updated_at: string
+    }>
+    uom_groups: Table<{
+      id: string
+      org_id: string
+      code: string
+      name: string
+      description: string | null
+      status: string
+      created_at: string
+      updated_at: string
+    }>
+    uom_group_definitions: Table<{
+      id: string
+      org_id: string
+      uom_group_id: string
+      alt_qty: number
+      alt_uom_id: string
+      base_qty: number
+      base_uom_id: string
       created_at: string
       updated_at: string
     }>
@@ -591,6 +617,8 @@ export type Database = {
       brand_id: string | null
       product_type_id: string | null
       base_uom_id: string
+      default_uom_id: string | null
+      uom_group_id: string | null
       tax_rate_id: string | null
       cost: number
       is_batch_tracked: boolean
