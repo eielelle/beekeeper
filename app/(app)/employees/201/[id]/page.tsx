@@ -1,9 +1,11 @@
 import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
+import Link from "next/link"
 
 import { ChildTable } from "@/components/child-table"
 import { PageHeader } from "@/components/panel"
 import { PrintButton } from "@/components/print-button"
+import { Button } from "@/components/ui/button"
 import { requireOrganization } from "@/lib/auth"
 import { getEntity } from "@/lib/entities/registry"
 
@@ -98,8 +100,20 @@ export default async function Employee201Page({
         <PageHeader
           title="Employee 201 File"
           description="Philippine-compliant employee personnel record."
+          action={
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<Link href="/employees?entity=employees" />}
+              >
+                Back to employees
+              </Button>
+              <PrintButton />
+            </div>
+          }
         />
-        <PrintButton />
       </div>
 
       <article className="mt-6 border bg-card p-6 print:border-0 print:p-0">
@@ -129,11 +143,21 @@ export default async function Employee201Page({
 
         <Section title="Address">
           <Field label="Present Address" value={e.present_address} />
+          <Field label="Present Barangay" value={e.present_barangay} />
+          <Field
+            label="Present City / Municipality"
+            value={e.present_city_municipality}
+          />
+          <Field label="Present Province" value={e.present_province} />
+          <Field label="Present ZIP Code" value={e.present_zip_code} />
           <Field label="Permanent Address" value={e.permanent_address} />
-          <Field label="Barangay" value={e.barangay} />
-          <Field label="City / Municipality" value={e.city_municipality} />
-          <Field label="Province" value={e.province} />
-          <Field label="ZIP Code" value={e.zip_code} />
+          <Field label="Permanent Barangay" value={e.permanent_barangay} />
+          <Field
+            label="Permanent City / Municipality"
+            value={e.permanent_city_municipality}
+          />
+          <Field label="Permanent Province" value={e.permanent_province} />
+          <Field label="Permanent ZIP Code" value={e.permanent_zip_code} />
         </Section>
 
         <Section title="Government Identifiers">

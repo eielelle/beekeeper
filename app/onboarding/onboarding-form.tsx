@@ -99,7 +99,7 @@ export function OnboardingForm({
             name="timezone"
             value={timezone}
             onChange={(event) => setSelectedTimezone(event.target.value)}
-            className="h-8 w-full min-w-0 rounded-none border border-input bg-transparent px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 dark:bg-input/30"
+            className="theme-select h-8 w-full min-w-0 rounded-none border border-input px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
           >
             {timezones.map((group) => (
               <optgroup key={group.region} label={group.region}>
@@ -118,7 +118,7 @@ export function OnboardingForm({
             id="currency"
             name="currency"
             defaultValue="USD"
-            className="h-8 w-full min-w-0 rounded-none border border-input bg-transparent px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 dark:bg-input/30"
+            className="theme-select h-8 w-full min-w-0 rounded-none border border-input px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
           >
             {currencies.map((currency) => (
               <option key={currency.code} value={currency.code}>

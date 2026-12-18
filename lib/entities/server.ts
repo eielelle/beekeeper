@@ -3,6 +3,7 @@ import "server-only"
 import type { Session } from "@/lib/auth"
 import { fieldDisplayLabel } from "./format"
 import { formatOperationsDbError, validateOperationsValues } from "./operations-validation"
+import { validateEmployeeValues } from "./employee-validation"
 import { getEntity } from "./registry"
 import {
   DEFAULT_PAGE_SIZE,
@@ -200,12 +201,24 @@ export function coerceValue(field: FieldDef, raw: unknown) {
   }
 }
 
+export class EntityValidationError extends Error {
+  constructor(readonly fieldErrors: Record<string, string>) {
+    super("Please correct the highlighted fields.")
+    this.name = "EntityValidationError"
+  }
+}
+
 export function validateValues(
   config: EntityConfig,
   values: Record<string, unknown>,
   isCreate: boolean,
   options?: { timeZone?: string },
 ) {
+  const employeeErrors = validateEmployeeValues(config, values)
+  if (Object.keys(employeeErrors).length) {
+    throw new EntityValidationError(employeeErrors)
+  }
+
   const data: Record<string, unknown> = {}
 
   for (const field of config.fields) {
@@ -690,7 +703,12 @@ export async function saveEntity(
   key: string,
   id: string | null,
   values: Record<string, unknown>,
-): Promise<{ ok: boolean; id?: string; error?: string }> {
+): Promise<{
+  ok: boolean
+  id?: string
+  error?: string
+  fieldErrors?: Record<string, string>
+}> {
   const config = getEntity(key)
   if (!config) return { ok: false, error: "Unknown module." }
   if (config.readOnly) return { ok: false, error: "This module is read-only." }
@@ -738,6 +756,13 @@ export async function saveEntity(
 
     return { ok: true, id: savedId }
   } catch (caught) {
+    if (caught instanceof EntityValidationError) {
+      return {
+        ok: false,
+        error: caught.message,
+        fieldErrors: caught.fieldErrors,
+      }
+    }
     return {
       ok: false,
       error: caught instanceof Error ? caught.message : "Could not save this record.",

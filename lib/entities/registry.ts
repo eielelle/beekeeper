@@ -510,26 +510,21 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Education",
     table: "employee_education",
     fields: [
-      {
-        name: "employee_id",
-        label: "Employee",
-        type: "relation",
-        required: true,
-        notNull: true,
-        relation: { table: "employees", field: "id", labelField: "email" },
-      },
-      {
-        name: "school_name",
-        label: "School",
-        type: "text",
-        required: true,
-        notNull: true,
-      },
+      { name: "employee_id", label: "Employee", type: "relation", required: true, notNull: true, relation: { table: "employees", field: "id", labelField: "email" } },
+      { name: "school_name", label: "School", type: "text", required: true, notNull: true },
       {
         name: "education_level",
         label: "Education Level",
-        type: "text",
+        type: "select",
         required: false,
+        options: [
+          { value: "Elementary", label: "Elementary" },
+          { value: "High School", label: "High School" },
+          { value: "Senior High School", label: "Senior High School" },
+          { value: "Vocational", label: "Vocational" },
+          { value: "College", label: "College" },
+          { value: "Postgraduate", label: "Postgraduate" },
+        ],
       },
       { name: "course", label: "Course", type: "text", required: false },
       {
