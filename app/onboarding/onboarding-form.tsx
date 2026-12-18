@@ -57,7 +57,7 @@ export function OnboardingForm({
 
   return (
     <form action={formAction} noValidate className="grid gap-4">
-      <Field id="name" label="Organization name" error={state.fieldErrors?.name}>
+      <Field id="name" label="Organization name" required error={state.fieldErrors?.name}>
         <Input
           id="name"
           name="name"
@@ -73,7 +73,7 @@ export function OnboardingForm({
 
       <Field
         id="code"
-        label="Organization code"
+        label="Organization code" required
         hint="Shown in the workspace header. 2–16 letters, numbers or hyphens."
         error={state.fieldErrors?.code}
       >
@@ -93,7 +93,7 @@ export function OnboardingForm({
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="timezone" label="Timezone" error={state.fieldErrors?.timezone}>
+        <Field id="timezone" label="Timezone" required error={state.fieldErrors?.timezone}>
           <select
             id="timezone"
             name="timezone"

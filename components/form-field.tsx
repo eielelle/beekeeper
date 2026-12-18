@@ -9,6 +9,7 @@ export function Field({
   error,
   hint,
   action,
+  required,
   className,
   children,
 }: {
@@ -17,13 +18,17 @@ export function Field({
   error?: string
   hint?: string
   action?: React.ReactNode
+  required?: boolean
   className?: string
   children: React.ReactNode
 }) {
   return (
     <div className={cn("grid gap-1.5", className)}>
       <div className="flex items-baseline justify-between gap-3">
-        <Label htmlFor={id}>{label}</Label>
+        <Label htmlFor={id}>
+          {label}
+          {required ? <span className="ml-0.5 text-destructive">*</span> : null}
+        </Label>
         {action}
       </div>
       {children}

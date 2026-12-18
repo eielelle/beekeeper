@@ -43,6 +43,5 @@ export async function moveOpportunity(id: string, stageId: string) {
   })
 
   revalidatePath("/opportunities")
-  revalidatePath("/opportunities/dashboard")
   return { ok: true }
 }

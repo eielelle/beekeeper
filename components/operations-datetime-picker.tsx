@@ -63,6 +63,7 @@ export function OperationsDateTimePicker({
   value,
   onChange,
   disabled,
+  required,
   className,
 }: {
   id: string
@@ -71,6 +72,7 @@ export function OperationsDateTimePicker({
   value: string
   onChange: (next: string) => void
   disabled?: boolean
+  required?: boolean
   className?: string
 }) {
   const committed = React.useMemo(() => parseToLocalDate(value), [value])
@@ -120,7 +122,7 @@ export function OperationsDateTimePicker({
   const cells = buildCalendarDays(viewYear, viewMonth)
 
   return (
-    <Field id={id} label={label} hint={hint} className={className}>
+    <Field id={id} label={label} hint={hint} required={required} className={className}>
       <div className="relative flex items-center">
         <button
           id={id}

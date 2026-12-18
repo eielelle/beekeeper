@@ -20,6 +20,7 @@ export function FileField({
   bucket,
   entityKey,
   accept,
+  required,
   onChange,
 }: {
   id: string
@@ -29,6 +30,7 @@ export function FileField({
   bucket: string
   entityKey: string
   accept?: string
+  required?: boolean,
   onChange: (value: string) => void
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -101,7 +103,7 @@ export function FileField({
   }
 
   return (
-    <Field id={id} label={label} hint={hint}>
+    <Field id={id} label={label} hint={hint} required={required}>
       <input
         ref={inputRef}
         id={id}

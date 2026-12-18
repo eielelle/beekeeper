@@ -43,7 +43,12 @@ const hiddenFields: Record<string, string[]> = {
     "course",
     "year_graduated",
   ],
-  leads: ["converted_account_id", "converted_at", "converted_opportunity_id", "converted_contact_id"],
+  leads: [
+    "converted_account_id",
+    "converted_at",
+    "converted_opportunity_id",
+    "converted_contact_id",
+  ],
   // Hidden temporarily; contacts are created from the account form for now.
   contacts: ["account_id"],
   outlets: ["visit_frequency", "status"],
@@ -133,7 +138,12 @@ const fieldOverrides: Record<string, Record<string, Partial<FieldDef>>> = {
         { value: "out", label: "Time Out" },
       ],
     },
-    occurred_at: { label: "Time", type: "datetime", required: true, notNull: true },
+    occurred_at: {
+      label: "Time",
+      type: "datetime",
+      required: true,
+      notNull: true,
+    },
     location: { label: "Location" },
     photo: { label: "Photo" },
   },
@@ -269,11 +279,17 @@ const fieldOverrides: Record<string, Record<string, Partial<FieldDef>>> = {
     city: { autocomplete: "city" },
   },
   opportunities: {
-    account_id: { label: "Account", searchable: true },
+    opportunity_name: { wide: true },
+    account_id: { label: "Account", searchable: true, wide: true },
+    description: { wide: true },
     stage_id: {
       label: "Stage",
       type: "relation",
-      relation: { table: "opportunity_stages", field: "id", labelField: "name" },
+      relation: {
+        table: "opportunity_stages",
+        field: "id",
+        labelField: "name",
+      },
     },
     owner_id: { label: "Owner", searchable: true },
     source_id: {
@@ -281,7 +297,6 @@ const fieldOverrides: Record<string, Record<string, Partial<FieldDef>>> = {
       type: "relation",
       relation: { table: "lead_sources", field: "id", labelField: "name" },
     },
-    description: { wide: true },
   },
   expenses: {
     report_id: { label: "Report" },
@@ -336,8 +351,21 @@ const displayColumns: Record<string, string[]> = {
     "status",
     "description",
   ],
-  attendances: ["employee_id", "work_date", "direction", "occurred_at", "status"],
-  leaves: ["employee_id", "leave_type_id", "start_date", "end_date", "days", "status"],
+  attendances: [
+    "employee_id",
+    "work_date",
+    "direction",
+    "occurred_at",
+    "status",
+  ],
+  leaves: [
+    "employee_id",
+    "leave_type_id",
+    "start_date",
+    "end_date",
+    "days",
+    "status",
+  ],
   accounts: [
     "name",
     "account_no",
@@ -347,14 +375,7 @@ const displayColumns: Record<string, string[]> = {
     "contact_number",
     "status",
   ],
-  contacts: [
-    "first_name",
-    "last_name",
-    "title",
-    "email",
-    "phone",
-    "source_id",
-  ],
+  contacts: ["first_name", "last_name", "title", "email", "phone", "source_id"],
   leads: [
     "title",
     "first_name",
@@ -379,12 +400,33 @@ const displayColumns: Record<string, string[]> = {
     "source_id",
     "owner_id",
   ],
-  outlets: ["outlet_code", "name", "outlet_type_id", "territory_id", "tier", "status"],
+  outlets: [
+    "outlet_code",
+    "name",
+    "outlet_type_id",
+    "territory_id",
+    "tier",
+    "status",
+  ],
   outlet_types: ["code", "name", "description", "sort_order", "status"],
   outlet_territories: ["name", "level", "parent_id"],
   products: ["sku", "name", "brand_id", "product_type_id", "is_active"],
-  orders: ["order_no", "order_date", "account_id", "status", "grand_total", "currency_code"],
-  invoices: ["invoice_no", "invoice_date", "due_date", "total", "amount_paid", "status"],
+  orders: [
+    "order_no",
+    "order_date",
+    "account_id",
+    "status",
+    "grand_total",
+    "currency_code",
+  ],
+  invoices: [
+    "invoice_no",
+    "invoice_date",
+    "due_date",
+    "total",
+    "amount_paid",
+    "status",
+  ],
   expenses: [
     "outlet_id",
     "category_id",
@@ -434,9 +476,26 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Employment Type",
     table: "employment_types",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "type", label: "Type", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "type",
+        label: "Type",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
     ],
     columns: ["code", "type", "description"],
     searchColumns: ["code", "type"],
@@ -468,8 +527,18 @@ const manualEntities: Record<string, EntityConfig> = {
         ],
       },
       { name: "course", label: "Course", type: "text", required: false },
-      { name: "year_graduated", label: "Year Graduated", type: "number", required: false },
-      { name: "description", label: "Description", type: "textarea", required: false },
+      {
+        name: "year_graduated",
+        label: "Year Graduated",
+        type: "number",
+        required: false,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
     ],
     columns: ["school_name", "education_level", "course", "year_graduated"],
     searchColumns: ["school_name", "course"],
@@ -487,9 +556,26 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Account Type",
     table: "account_types",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "type", label: "Type", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "type",
+        label: "Type",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
     ],
     columns: ["code", "type", "description"],
     searchColumns: ["code", "type"],
@@ -504,10 +590,34 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Account Source",
     table: "account_sources",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
-      { name: "sort_order", label: "Sort Order", type: "number", required: false, notNull: true, hasDefault: true },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
+      {
+        name: "sort_order",
+        label: "Sort Order",
+        type: "number",
+        required: false,
+        notNull: true,
+        hasDefault: true,
+      },
       { ...activeStatusField, name: "status", label: "Status", type: "select" },
     ],
     columns: ["code", "name", "description", "sort_order", "status"],
@@ -523,9 +633,26 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Account Group",
     table: "account_groups",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
     ],
     columns: ["code", "name", "description"],
     searchColumns: ["code", "name"],
@@ -540,10 +667,34 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Outlet Type",
     table: "outlet_types",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
-      { name: "sort_order", label: "Sort Order", type: "number", required: false, notNull: true, hasDefault: true },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
+      {
+        name: "sort_order",
+        label: "Sort Order",
+        type: "number",
+        required: false,
+        notNull: true,
+        hasDefault: true,
+      },
       { ...activeStatusField, name: "status", label: "Status", type: "select" },
     ],
     columns: ["code", "name", "description", "sort_order", "status"],
@@ -559,8 +710,21 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Territory",
     table: "territories",
     fields: [
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "level", label: "Level", type: "text", required: true, notNull: true, hint: "For example: region, area, or territory." },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "level",
+        label: "Level",
+        type: "text",
+        required: true,
+        notNull: true,
+        hint: "For example: region, area, or territory.",
+      },
       {
         name: "parent_id",
         label: "Parent Territory",
@@ -568,7 +732,14 @@ const manualEntities: Record<string, EntityConfig> = {
         required: false,
         relation: { table: "territories", field: "id", labelField: "name" },
       },
-      { name: "boundary", label: "Boundary", type: "text", required: false, wide: true, hint: "Optional WKT polygon for mapping and geofence reports." },
+      {
+        name: "boundary",
+        label: "Boundary",
+        type: "text",
+        required: false,
+        wide: true,
+        hint: "Optional WKT polygon for mapping and geofence reports.",
+      },
     ],
     columns: ["name", "level", "parent_id"],
     searchColumns: ["name", "level"],
@@ -583,10 +754,35 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Visit Plan",
     table: "visit_plans",
     fields: [
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "plan_month", label: "Plan Month", type: "date", required: true, notNull: true, hint: "Select the coverage month (saved as the 1st of the month)." },
-      { name: "employee_id", label: "Employee", type: "relation", required: false, relation: { table: "employees", field: "id", labelField: "email" } },
-      { name: "territory_id", label: "Territory", type: "relation", required: false, relation: { table: "territories", field: "id", labelField: "name" } },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "plan_month",
+        label: "Plan Month",
+        type: "date",
+        required: true,
+        notNull: true,
+        hint: "Select the coverage month (saved as the 1st of the month).",
+      },
+      {
+        name: "employee_id",
+        label: "Employee",
+        type: "relation",
+        required: false,
+        relation: { table: "employees", field: "id", labelField: "email" },
+      },
+      {
+        name: "territory_id",
+        label: "Territory",
+        type: "relation",
+        required: false,
+        relation: { table: "territories", field: "id", labelField: "name" },
+      },
       {
         name: "status",
         label: "Status",
@@ -601,7 +797,13 @@ const manualEntities: Record<string, EntityConfig> = {
           { value: "cancelled", label: "Cancelled" },
         ],
       },
-      { name: "notes", label: "Notes", type: "textarea", required: false, wide: true },
+      {
+        name: "notes",
+        label: "Notes",
+        type: "textarea",
+        required: false,
+        wide: true,
+      },
     ],
     columns: ["name", "plan_month", "employee_id", "status"],
     searchColumns: ["name"],
@@ -616,7 +818,14 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Address",
     table: "addresses",
     fields: [
-      { name: "account_id", label: "Account", type: "relation", required: true, notNull: true, relation: { table: "accounts", field: "id", labelField: "name" } },
+      {
+        name: "account_id",
+        label: "Account",
+        type: "relation",
+        required: true,
+        notNull: true,
+        relation: { table: "accounts", field: "id", labelField: "name" },
+      },
       {
         name: "address_type",
         label: "Address Type",
@@ -630,16 +839,60 @@ const manualEntities: Record<string, EntityConfig> = {
         ],
       },
       { name: "label", label: "Label", type: "text", required: false },
-      { name: "line1", label: "Line 1", type: "text", required: true, notNull: true },
+      {
+        name: "line1",
+        label: "Line 1",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
       { name: "line2", label: "Line 2", type: "text", required: false },
       { name: "barangay", label: "Barangay", type: "text", required: false },
-      { name: "city", label: "City", type: "text", required: true, notNull: true },
+      {
+        name: "city",
+        label: "City",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
       { name: "province", label: "Province", type: "text", required: false },
-      { name: "postal_code", label: "Postal Code", type: "text", required: false },
-      { name: "country_code", label: "Country Code", type: "text", required: true, notNull: true, hasDefault: true },
-      { name: "contact_id", label: "Contact", type: "relation", required: false, relation: { table: "contacts", field: "id", labelField: "first_name" } },
-      { name: "is_default", label: "Default", type: "checkbox", required: false, notNull: true, hasDefault: true },
-      { name: "is_active", label: "Active", type: "checkbox", required: false, notNull: true, hasDefault: true },
+      {
+        name: "postal_code",
+        label: "Postal Code",
+        type: "text",
+        required: false,
+      },
+      {
+        name: "country_code",
+        label: "Country Code",
+        type: "text",
+        required: true,
+        notNull: true,
+        hasDefault: true,
+      },
+      {
+        name: "contact_id",
+        label: "Contact",
+        type: "relation",
+        required: false,
+        relation: { table: "contacts", field: "id", labelField: "first_name" },
+      },
+      {
+        name: "is_default",
+        label: "Default",
+        type: "checkbox",
+        required: false,
+        notNull: true,
+        hasDefault: true,
+      },
+      {
+        name: "is_active",
+        label: "Active",
+        type: "checkbox",
+        required: false,
+        notNull: true,
+        hasDefault: true,
+      },
     ],
     columns: ["address_type", "label", "line1", "city", "is_default"],
     searchColumns: ["label", "line1", "city"],
@@ -657,10 +910,34 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Lead Stage",
     table: "lead_stages",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
-      { name: "sort_order", label: "Sort Order", type: "number", required: true, notNull: true, hasDefault: true },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
+      {
+        name: "sort_order",
+        label: "Sort Order",
+        type: "number",
+        required: true,
+        notNull: true,
+        hasDefault: true,
+      },
       { ...activeStatusField, name: "status", label: "Status", type: "select" },
     ],
     columns: ["code", "name", "description", "sort_order", "status"],
@@ -676,10 +953,34 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Lead Source",
     table: "lead_sources",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
-      { name: "sort_order", label: "Sort Order", type: "number", required: true, notNull: true, hasDefault: true },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
+      {
+        name: "sort_order",
+        label: "Sort Order",
+        type: "number",
+        required: true,
+        notNull: true,
+        hasDefault: true,
+      },
       { ...activeStatusField, name: "status", label: "Status", type: "select" },
     ],
     columns: ["code", "name", "description", "sort_order", "status"],
@@ -695,10 +996,34 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Contact Source",
     table: "contact_sources",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
-      { name: "sort_order", label: "Sort Order", type: "number", required: true, notNull: true, hasDefault: true },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
+      {
+        name: "sort_order",
+        label: "Sort Order",
+        type: "number",
+        required: true,
+        notNull: true,
+        hasDefault: true,
+      },
       { ...activeStatusField, name: "status", label: "Status", type: "select" },
     ],
     columns: ["code", "name", "description", "sort_order", "status"],
@@ -714,13 +1039,55 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Cash Advance",
     table: "cash_advances",
     fields: [
-      { name: "employee_id", label: "Employee", type: "relation", required: true, notNull: true, relation: { table: "employees", field: "id", labelField: "email" } },
-      { name: "date_from", label: "Date From", type: "date", required: true, notNull: true },
+      {
+        name: "employee_id",
+        label: "Employee",
+        type: "relation",
+        required: true,
+        notNull: true,
+        relation: { table: "employees", field: "id", labelField: "email" },
+      },
+      {
+        name: "date_from",
+        label: "Date From",
+        type: "date",
+        required: true,
+        notNull: true,
+      },
       { name: "date_to", label: "Date To", type: "date", required: false },
-      { name: "purpose_id", label: "Purpose", type: "relation", required: false, relation: { table: "cash_advance_purposes", field: "id", labelField: "name" } },
-      { name: "purpose_other", label: "Specify Purpose", type: "text", required: false, hint: "Fill this in when Purpose is Others.", showWhenRelation: { field: "purpose_id", label: "Others" } },
-      { name: "amount", label: "Amount", type: "number", required: true, notNull: true },
-      { name: "attachment_path", label: "Attachment", type: "file", required: false, storageBucket: "expense-receipts" },
+      {
+        name: "purpose_id",
+        label: "Purpose",
+        type: "relation",
+        required: false,
+        relation: {
+          table: "cash_advance_purposes",
+          field: "id",
+          labelField: "name",
+        },
+      },
+      {
+        name: "purpose_other",
+        label: "Specify Purpose",
+        type: "text",
+        required: false,
+        hint: "Fill this in when Purpose is Others.",
+        showWhenRelation: { field: "purpose_id", label: "Others" },
+      },
+      {
+        name: "amount",
+        label: "Amount",
+        type: "number",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "attachment_path",
+        label: "Attachment",
+        type: "file",
+        required: false,
+        storageBucket: "expense-receipts",
+      },
       {
         name: "status",
         label: "Status",
@@ -737,7 +1104,16 @@ const manualEntities: Record<string, EntityConfig> = {
         ],
       },
     ],
-    columns: ["employee_id", "department", "position", "purpose_id", "date_from", "date_to", "amount", "status"],
+    columns: [
+      "employee_id",
+      "department",
+      "position",
+      "purpose_id",
+      "date_from",
+      "date_to",
+      "amount",
+      "status",
+    ],
     searchColumns: ["purpose_other"],
     defaultOrder: "created_at",
     readOnly: false,
@@ -751,10 +1127,34 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Cash Advance Purpose",
     table: "cash_advance_purposes",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
-      { name: "sort_order", label: "Sort Order", type: "number", required: false, notNull: true, hasDefault: true },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
+      {
+        name: "sort_order",
+        label: "Sort Order",
+        type: "number",
+        required: false,
+        notNull: true,
+        hasDefault: true,
+      },
       { ...activeStatusField, name: "status", label: "Status", type: "select" },
     ],
     columns: ["code", "name", "description", "sort_order", "status"],
@@ -770,10 +1170,34 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "BDF Area",
     table: "bdf_areas",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
-      { name: "sort_order", label: "Sort Order", type: "number", required: false, notNull: true, hasDefault: true },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
+      {
+        name: "sort_order",
+        label: "Sort Order",
+        type: "number",
+        required: false,
+        notNull: true,
+        hasDefault: true,
+      },
       { ...activeStatusField, name: "status", label: "Status", type: "select" },
     ],
     columns: ["code", "name", "description", "sort_order", "status"],
@@ -789,10 +1213,34 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "BDF Category",
     table: "bdf_categories",
     fields: [
-      { name: "code", label: "Code", type: "text", required: true, notNull: true },
-      { name: "name", label: "Name", type: "text", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
-      { name: "sort_order", label: "Sort Order", type: "number", required: false, notNull: true, hasDefault: true },
+      {
+        name: "code",
+        label: "Code",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "name",
+        label: "Name",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
+      {
+        name: "sort_order",
+        label: "Sort Order",
+        type: "number",
+        required: false,
+        notNull: true,
+        hasDefault: true,
+      },
       { ...activeStatusField, name: "status", label: "Status", type: "select" },
     ],
     columns: ["code", "name", "description", "sort_order", "status"],
@@ -808,17 +1256,74 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "BDF Report",
     table: "bdf_reports",
     fields: [
-      { name: "outlet_id", label: "Outlet", type: "relation", required: false, relation: { table: "outlets", field: "id", labelField: "name" } },
-      { name: "area_id", label: "Area", type: "relation", required: false, relation: { table: "bdf_areas", field: "id", labelField: "name" } },
-      { name: "date_from", label: "Date From", type: "date", required: true, notNull: true },
+      {
+        name: "outlet_id",
+        label: "Outlet",
+        type: "relation",
+        required: false,
+        relation: { table: "outlets", field: "id", labelField: "name" },
+      },
+      {
+        name: "area_id",
+        label: "Area",
+        type: "relation",
+        required: false,
+        relation: { table: "bdf_areas", field: "id", labelField: "name" },
+      },
+      {
+        name: "date_from",
+        label: "Date From",
+        type: "date",
+        required: true,
+        notNull: true,
+      },
       { name: "date_to", label: "Date To", type: "date", required: false },
-      { name: "account_id", label: "Account", type: "relation", required: false, relation: { table: "accounts", field: "id", labelField: "name" } },
-      { name: "address", label: "Address", type: "textarea", required: false, wide: true },
-      { name: "employee_id", label: "Employee", type: "relation", required: true, notNull: true, relation: { table: "employees", field: "id", labelField: "email" } },
-      { name: "category_id", label: "Category", type: "relation", required: false, relation: { table: "bdf_categories", field: "id", labelField: "name" } },
-      { name: "attachment_paths", label: "Attachments", type: "attachments", required: false, storageBucket: "expense-receipts" },
+      {
+        name: "account_id",
+        label: "Account",
+        type: "relation",
+        required: false,
+        relation: { table: "accounts", field: "id", labelField: "name" },
+      },
+      {
+        name: "address",
+        label: "Address",
+        type: "textarea",
+        required: false,
+        wide: true,
+      },
+      {
+        name: "employee_id",
+        label: "Employee",
+        type: "relation",
+        required: true,
+        notNull: true,
+        relation: { table: "employees", field: "id", labelField: "email" },
+      },
+      {
+        name: "category_id",
+        label: "Category",
+        type: "relation",
+        required: false,
+        relation: { table: "bdf_categories", field: "id", labelField: "name" },
+      },
+      {
+        name: "attachment_paths",
+        label: "Attachments",
+        type: "attachments",
+        required: false,
+        storageBucket: "expense-receipts",
+      },
     ],
-    columns: ["outlet_id", "area_id", "date_from", "date_to", "account_id", "employee_id", "category_id"],
+    columns: [
+      "outlet_id",
+      "area_id",
+      "date_from",
+      "date_to",
+      "account_id",
+      "employee_id",
+      "category_id",
+    ],
     searchColumns: ["address"],
     defaultOrder: "created_at",
     readOnly: false,
@@ -832,17 +1337,75 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "BDF Item",
     table: "bdf_items",
     fields: [
-      { name: "report_id", label: "Report", type: "relation", required: true, notNull: true, relation: { table: "bdf_reports", field: "id", labelField: "id" } },
-      { name: "employee_id", label: "Employee", type: "relation", required: true, notNull: true, relation: { table: "employees", field: "id", labelField: "email" } },
-      { name: "particular", label: "Particular", type: "text", required: true, notNull: true },
-      { name: "qty", label: "Qty", type: "number", required: true, notNull: true },
-      { name: "unit_amount", label: "Unit Amount", type: "number", required: true, notNull: true },
-      { name: "total_amount", label: "Total Amount", type: "number", required: false, readOnly: true },
-      { name: "date", label: "Date", type: "date", required: true, notNull: true },
+      {
+        name: "report_id",
+        label: "Report",
+        type: "relation",
+        required: true,
+        notNull: true,
+        relation: { table: "bdf_reports", field: "id", labelField: "id" },
+      },
+      {
+        name: "employee_id",
+        label: "Employee",
+        type: "relation",
+        required: true,
+        notNull: true,
+        relation: { table: "employees", field: "id", labelField: "email" },
+      },
+      {
+        name: "particular",
+        label: "Particular",
+        type: "text",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "qty",
+        label: "Qty",
+        type: "number",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "unit_amount",
+        label: "Unit Amount",
+        type: "number",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "total_amount",
+        label: "Total Amount",
+        type: "number",
+        required: false,
+        readOnly: true,
+      },
+      {
+        name: "date",
+        label: "Date",
+        type: "date",
+        required: true,
+        notNull: true,
+      },
       { name: "remarks", label: "Remarks", type: "textarea", required: false },
-      { name: "attachment_path", label: "Attachment", type: "file", required: false, storageBucket: "expense-receipts" },
+      {
+        name: "attachment_path",
+        label: "Attachment",
+        type: "file",
+        required: false,
+        storageBucket: "expense-receipts",
+      },
     ],
-    columns: ["report_id", "employee_id", "particular", "qty", "unit_amount", "total_amount", "date"],
+    columns: [
+      "report_id",
+      "employee_id",
+      "particular",
+      "qty",
+      "unit_amount",
+      "total_amount",
+      "date",
+    ],
     searchColumns: ["particular", "remarks"],
     defaultOrder: "created_at",
     readOnly: false,
@@ -856,13 +1419,58 @@ const manualEntities: Record<string, EntityConfig> = {
     singular: "Field Expense",
     table: "field_expenses",
     fields: [
-      { name: "employee_id", label: "Employee", type: "relation", required: true, notNull: true, relation: { table: "employees", field: "id", labelField: "email" } },
-      { name: "expense_date", label: "Expense Date", type: "date", required: true, notNull: true },
-      { name: "category_id", label: "Category", type: "relation", required: false, relation: { table: "expense_categories", field: "id", labelField: "name" } },
-      { name: "visit_id", label: "Visit", type: "relation", required: false, relation: { table: "visits", field: "id", labelField: "planned_date" } },
-      { name: "amount", label: "Amount", type: "number", required: true, notNull: true },
-      { name: "description", label: "Description", type: "textarea", required: false },
-      { name: "receipt_url", label: "Receipt URL", type: "text", required: false },
+      {
+        name: "employee_id",
+        label: "Employee",
+        type: "relation",
+        required: true,
+        notNull: true,
+        relation: { table: "employees", field: "id", labelField: "email" },
+      },
+      {
+        name: "expense_date",
+        label: "Expense Date",
+        type: "date",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "category_id",
+        label: "Category",
+        type: "relation",
+        required: false,
+        relation: {
+          table: "expense_categories",
+          field: "id",
+          labelField: "name",
+        },
+      },
+      {
+        name: "visit_id",
+        label: "Visit",
+        type: "relation",
+        required: false,
+        relation: { table: "visits", field: "id", labelField: "planned_date" },
+      },
+      {
+        name: "amount",
+        label: "Amount",
+        type: "number",
+        required: true,
+        notNull: true,
+      },
+      {
+        name: "description",
+        label: "Description",
+        type: "textarea",
+        required: false,
+      },
+      {
+        name: "receipt_url",
+        label: "Receipt URL",
+        type: "text",
+        required: false,
+      },
       {
         name: "status",
         label: "Status",
@@ -890,64 +1498,73 @@ const manualEntities: Record<string, EntityConfig> = {
 export const entities: Record<string, EntityConfig> = Object.fromEntries(
   [...Object.entries(generatedEntities), ...Object.entries(manualEntities)].map(
     ([key, config]) => {
-    const hidden = [...(hiddenFields._all ?? []), ...(hiddenFields[key] ?? [])]
-    const orderedNames = fieldOrder[key]
-    const fields = config.fields
-      .filter((field) => !hidden.includes(field.name))
-      .sort((a, b) => {
-        if (!orderedNames) return 0
-        const ai = orderedNames.indexOf(a.name)
-        const bi = orderedNames.indexOf(b.name)
-        if (ai === -1 && bi === -1) return 0
-        if (ai === -1) return 1
-        if (bi === -1) return -1
-        return ai - bi
-      })
-      .map((field) => {
-        const resolved = { ...field, ...(fieldOverrides[key]?.[field.name] ?? {}) }
-        const withOwner =
-          field.name === "owner_id" ? { ...resolved, readOnly: true } : resolved
-        return isAutoNumberedField(config.table, field.name)
-          ? { ...withOwner, autoGenerated: true }
-          : withOwner
-      })
-    if (key === "outlets") {
-      const idx = fields.findIndex((f) => f.name === "outlet_type_id")
-      if (idx >= 0) {
-        const [f] = fields.splice(idx, 1)
-        const nameIdx = fields.findIndex((x) => x.name === "name")
-        fields.splice(nameIdx >= 0 ? nameIdx + 1 : 1, 0, f)
+      const hidden = [
+        ...(hiddenFields._all ?? []),
+        ...(hiddenFields[key] ?? []),
+      ]
+      const orderedNames = fieldOrder[key]
+      const fields = config.fields
+        .filter((field) => !hidden.includes(field.name))
+        .sort((a, b) => {
+          if (!orderedNames) return 0
+          const ai = orderedNames.indexOf(a.name)
+          const bi = orderedNames.indexOf(b.name)
+          if (ai === -1 && bi === -1) return 0
+          if (ai === -1) return 1
+          if (bi === -1) return -1
+          return ai - bi
+        })
+        .map((field) => {
+          const resolved = {
+            ...field,
+            ...(fieldOverrides[key]?.[field.name] ?? {}),
+          }
+          const withOwner =
+            field.name === "owner_id"
+              ? { ...resolved, readOnly: true }
+              : resolved
+          return isAutoNumberedField(config.table, field.name)
+            ? { ...withOwner, autoGenerated: true }
+            : withOwner
+        })
+      if (key === "outlets") {
+        const idx = fields.findIndex((f) => f.name === "outlet_type_id")
+        if (idx >= 0) {
+          const [f] = fields.splice(idx, 1)
+          const nameIdx = fields.findIndex((x) => x.name === "name")
+          fields.splice(nameIdx >= 0 ? nameIdx + 1 : 1, 0, f)
+        }
+        const photosIdx = fields.findIndex((f) => f.name === "photos")
+        if (photosIdx >= 0 && photosIdx !== fields.length - 1) {
+          const [photosField] = fields.splice(photosIdx, 1)
+          fields.push(photosField)
+        }
       }
-      const photosIdx = fields.findIndex((f) => f.name === "photos")
-      if (photosIdx >= 0 && photosIdx !== fields.length - 1) {
-        const [photosField] = fields.splice(photosIdx, 1)
-        fields.push(photosField)
-      }
+
+      const preferred = displayColumns[key]
+      const columns = preferred
+        ? preferred.filter(
+            (name) =>
+              fields.some((field) => field.name === name) ||
+              (virtualColumns[key] ?? []).includes(name)
+          )
+        : config.columns
+
+      return [
+        key,
+        {
+          ...config,
+          fields,
+          columns: columns.length ? columns : config.columns,
+          searchColumns: config.searchColumns.filter((name) =>
+            fields.some((field) => field.name === name)
+          ),
+          ...(parentOverrides[key] ? { parent: parentOverrides[key] } : {}),
+          ...(key in childOverrides ? { child: childOverrides[key] } : {}),
+        } satisfies EntityConfig,
+      ]
     }
-
-    const preferred = displayColumns[key]
-    const columns = preferred
-      ? preferred.filter(
-          (name) =>
-            fields.some((field) => field.name === name) ||
-            (virtualColumns[key] ?? []).includes(name)
-        )
-      : config.columns
-
-    return [
-      key,
-      {
-        ...config,
-        fields,
-        columns: columns.length ? columns : config.columns,
-        searchColumns: config.searchColumns.filter((name) =>
-          fields.some((field) => field.name === name),
-        ),
-        ...(parentOverrides[key] ? { parent: parentOverrides[key] } : {}),
-        ...(key in childOverrides ? { child: childOverrides[key] } : {}),
-      } satisfies EntityConfig,
-    ]
-  }),
+  )
 )
 
 export function getEntity(key: string) {
@@ -958,13 +1575,15 @@ export function entitiesForModule(module: string): EntityConfig[] {
   const keys = moduleViewEntities[module] ?? moduleEntities[module] ?? []
   return keys
     .map((key) => entities[key])
-    .filter((config): config is EntityConfig => Boolean(config) && !config.child)
+    .filter(
+      (config): config is EntityConfig => Boolean(config) && !config.child
+    )
 }
 
 /** Child tables that belong to a parent entity, keyed by parent entity key. */
 export function childEntitiesFor(parentKey: string): EntityConfig[] {
   return Object.values(entities).filter(
-    (config) => config.child && config.parent?.table === parentKey,
+    (config) => config.child && config.parent?.table === parentKey
   )
 }
 
@@ -972,12 +1591,9 @@ export function moduleForEntity(key: string) {
   return entities[key]?.module ?? null
 }
 
-export function fieldByName(config: EntityConfig, name: string): FieldDef | undefined {
+export function fieldByName(
+  config: EntityConfig,
+  name: string
+): FieldDef | undefined {
   return config.fields.find((field) => field.name === name)
 }
-
-
-
-
-
-

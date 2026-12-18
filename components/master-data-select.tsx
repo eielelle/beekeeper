@@ -14,6 +14,7 @@ export function MasterDataSelect({
   label,
   value,
   disabled,
+  required,
   onChange,
 }: {
   fieldName: string
@@ -21,6 +22,7 @@ export function MasterDataSelect({
   label: string
   value: string
   disabled?: boolean
+  required?: boolean
   onChange: (value: string) => void
 }) {
   const id = `master-${fieldName}`
@@ -47,7 +49,7 @@ export function MasterDataSelect({
   const missing = Boolean(value) && !options.some((option) => option.value === value)
 
   return (
-    <Field id={id} label={label}>
+    <Field id={id} label={label} required={required}>
       <select
         id={id}
         value={value}

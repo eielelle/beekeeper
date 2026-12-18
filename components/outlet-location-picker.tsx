@@ -4,9 +4,11 @@ import * as React from "react"
 
 type Props = {
   locationValue: string
-  radiusValue: string
+  radiusValue?: string
   onLocationChange: (value: string) => void
-  onRadiusChange: (value: string) => void
+  onRadiusChange?: (value: string) => void
+  showRadius?: boolean
+  label?: string
 }
 
 type LatLng = { lat: number; lng: number }
@@ -64,7 +66,7 @@ function toPointValue(lat: number, lng: number) {
 
 function clamp(n: number, min: number, max: number) { return Math.min(max, Math.max(min, n)) }
 
-export function OutletLocationPicker({ locationValue, radiusValue, onLocationChange, onRadiusChange }: Props) {
+export function OutletLocationPicker({ locationValue, radiusValue = "", onLocationChange, onRadiusChange, showRadius = true, label = "Pin Location" }: Props) {
   const parsed = React.useMemo(() => parseLocation(locationValue), [locationValue])
   const [latInput, setLatInput] = React.useState(parsed?.lat?.toString() ?? "")
   const [lngInput, setLngInput] = React.useState(parsed?.lng?.toString() ?? "")
@@ -91,7 +93,7 @@ export function OutletLocationPicker({ locationValue, radiusValue, onLocationCha
   // Ensure radius is present in form state (DB default exists, but keep form explicit).
   React.useEffect(() => {
     if (!radiusValue || !isFinite(Number(radiusValue)) || Number(radiusValue) <= 0) {
-      onRadiusChange("100")
+      onRadiusChange?.("100")
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -364,32 +366,34 @@ export function OutletLocationPicker({ locationValue, radiusValue, onLocationCha
         </label>
       </div>
 
-      <div>
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-muted-foreground">Geofence Radius (m)</span>
-          <span className="text-[11px] text-muted-foreground">{radiusM} m</span>
+      {showRadius ? (
+        <div>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-muted-foreground">Geofence Radius (m)</span>
+            <span className="text-[11px] text-muted-foreground">{radiusM} m</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <input
+              type="range"
+              min={10}
+              max={1000}
+              step={10}
+              value={clamp(radiusM, 10, 1000)}
+              onChange={(e) => onRadiusChange?.(e.target.value)}
+              className="h-2 min-w-0 flex-1 accent-[var(--primary)]"
+            />
+            <input
+              type="number"
+              min={1}
+              step={1}
+              value={radiusValue}
+              onChange={(e) => onRadiusChange?.(e.target.value)}
+              className="h-8 w-24 rounded-none border border-input bg-transparent px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
+            />
+          </div>
+          {radiusError ? <span className="mt-1 block text-[11px] text-destructive">{radiusError}</span> : null}
         </div>
-        <div className="flex items-center gap-3">
-          <input
-            type="range"
-            min={10}
-            max={1000}
-            step={10}
-            value={clamp(radiusM, 10, 1000)}
-            onChange={(e) => onRadiusChange(e.target.value)}
-            className="h-2 min-w-0 flex-1 accent-[var(--primary)]"
-          />
-          <input
-            type="number"
-            min={1}
-            step={1}
-            value={radiusValue}
-            onChange={(e) => onRadiusChange(e.target.value)}
-            className="h-8 w-24 rounded-none border border-input bg-transparent px-2 text-xs outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50"
-          />
-        </div>
-        {radiusError ? <span className="mt-1 block text-[11px] text-destructive">{radiusError}</span> : null}
-      </div>
+      ) : null}
     </div>
   )
 }

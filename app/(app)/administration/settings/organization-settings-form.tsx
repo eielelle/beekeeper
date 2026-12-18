@@ -27,16 +27,16 @@ export function OrganizationSettingsForm({
 
   return (
     <form action={formAction} noValidate className="grid max-w-xl gap-4">
-      <Field id="name" label="Organization name">
+      <Field id="name" label="Organization name" required>
         <Input id="name" name="name" defaultValue={name} required />
       </Field>
 
-      <Field id="code" label="Organization code" hint="Identifies your tenant in paths and exports.">
+      <Field id="code" label="Organization code" required hint="Identifies your tenant in paths and exports.">
         <Input id="code" value={code} readOnly className="bg-muted/40" />
       </Field>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="timezone" label="Timezone">
+        <Field id="timezone" label="Timezone" required>
           <select
             id="timezone"
             name="timezone"
@@ -54,7 +54,7 @@ export function OrganizationSettingsForm({
           </select>
         </Field>
 
-        <Field id="currency_code" label="Currency">
+        <Field id="currency_code" label="Currency" required>
           <Input
             id="currency_code"
             name="currency_code"

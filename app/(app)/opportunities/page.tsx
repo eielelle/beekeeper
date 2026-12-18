@@ -1,5 +1,4 @@
 import type { Metadata } from "next"
-import Link from "next/link"
 
 import { EmptyState } from "@/components/empty-state"
 import { EntityManager } from "@/components/entity-manager"
@@ -38,11 +37,7 @@ export default async function OpportunitiesPage() {
       <PageHeader
         title="Opportunities"
         description="All pipeline records in a sortable, filterable table."
-        action={
-          <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/opportunities/dashboard" />}>
-            Pipeline dashboard
-          </Button>
-        }
+        action={undefined}
       />
       <div className="mt-4">
         {error ? (

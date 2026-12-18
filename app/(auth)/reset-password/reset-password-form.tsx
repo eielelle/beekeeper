@@ -17,7 +17,7 @@ export function ResetPasswordForm() {
     <form action={formAction} noValidate className="grid gap-4">
       <Field
         id="password"
-        label="New password"
+        label="New password" required
         hint="At least 8 characters."
         error={state.fieldErrors?.password}
       >
