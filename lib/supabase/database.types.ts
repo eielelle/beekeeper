@@ -21,6 +21,20 @@ type Table<Row> = {
 export type Database = {
   public: {
     Tables: {
+    truckings: Table<{
+      id: string
+      org_id: string
+      name: string
+      model: string | null
+      plate_number: string
+      capacity: number
+      unit_of_volume_id: string | null
+      remarks: string | null
+      is_active: boolean
+      is_deleted: boolean
+      created_at: string
+      updated_at: string
+    }>
     organizations: Table<{
       id: string
       name: string

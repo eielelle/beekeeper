@@ -46,6 +46,7 @@ export type ModuleGroupId =
   | "overview"
   | "people"
   | "operations"
+  | "logistics"
   | "revenue"
   | "inventory"
   | "finance"
@@ -56,6 +57,7 @@ export const MODULE_GROUPS: { id: ModuleGroupId; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "people", label: "People" },
   { id: "operations", label: "Operations" },
+  { id: "logistics", label: "Logistics" },
   { id: "revenue", label: "Sales & CRM" },
   { id: "inventory", label: "Inventory" },
   { id: "finance", label: "Finance" },
@@ -203,6 +205,20 @@ export const MODULES: ModuleDefinition[] = [
     ],
     phase: 2,
     icon: NavigationIcon,
+  },
+  {
+    slug: "trucking",
+    name: "Trucking",
+    group: "logistics",
+    permission: "trucking",
+    description: "Manage the organization's truck fleet and vehicle capacity.",
+    capabilities: [
+      "Truck names, models and plate numbers",
+      "Capacity and volume units",
+      "Active status and soft deletion",
+    ],
+    phase: 7,
+    icon: TruckIcon,
   },
   {
     slug: "leads",
