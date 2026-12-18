@@ -447,7 +447,6 @@ export async function convertLeadEntityAction(input: {
       const { data: created, error } = await supabase.from("accounts").insert(data).select("id").single()
       if (error) return { ok: false, error: error.message }
       const { error: updErr } = await supabase.from("leads").update({
-        converted_at: lead.converted_at ?? new Date().toISOString(),
         converted_account_id: created.id,
         updated_at: new Date().toISOString(),
       }).eq("id", input.leadId).eq("org_id", orgId)
@@ -469,7 +468,6 @@ export async function convertLeadEntityAction(input: {
       const { data: created, error } = await supabase.from("contacts").insert(data).select("id").single()
       if (error) return { ok: false, error: error.message }
       const payload: Record<string, unknown> = {
-        converted_at: lead.converted_at ?? new Date().toISOString(),
         converted_contact_id: created.id,
         updated_at: new Date().toISOString(),
       }

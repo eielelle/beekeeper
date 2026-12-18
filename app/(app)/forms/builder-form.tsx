@@ -48,7 +48,7 @@ export function FormBuilder() {
       <input type="hidden" name="fields" value={serialized} />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field id="name" label="Form name">
+        <Field id="name" label="Form name" required>
           <Input id="name" name="name" placeholder="Shelf audit" required />
         </Field>
         <Field id="category" label="Category" hint="e.g. audit, survey, checklist">

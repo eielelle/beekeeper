@@ -631,15 +631,7 @@ export function AppNav({
                           <span className="truncate">Opportunities</span>
                         </Link>
                       </li>
-                      <li>
-                        <Link
-                          href="/opportunities/dashboard"
-                          onClick={onNavigate}
-                          className={subItemClass(pathname === "/opportunities/dashboard")}
-                        >
-                          <span className="truncate">Dashboard</span>
-                        </Link>
-                      </li>
+                      
                       <li>
                         <button
                           type="button"
