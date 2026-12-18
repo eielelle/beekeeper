@@ -723,6 +723,83 @@ export async function saveEntity(
     })
     await validateRelations(session, config, data)
 
+    // UOM rules (v2): UOM group + group definitions define allowed conversions.
+    if (config.key === "products") {
+      const groupId = String(data.uom_group_id ?? "")
+      const defaultUomId = String(data.default_uom_id ?? data.base_uom_id ?? "")
+      if (defaultUomId) {
+        data.default_uom_id = defaultUomId
+        data.base_uom_id = defaultUomId
+      }
+      if (!groupId) throw new Error("UOM Group is required.")
+      if (!defaultUomId) throw new Error("Default UOM is required.")
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const db = session.supabase as any
+      const { data: group } = await db.from("uom_groups").select("id").eq("id", groupId).eq("org_id", session.profile.org_id).maybeSingle()
+      if (!group) throw new Error("Selected UOM Group was not found.")
+      const { data: defs } = await db
+        .from("uom_group_definitions")
+        .select("alt_uom_id, base_uom_id")
+        .eq("uom_group_id", groupId)
+        .eq("org_id", session.profile.org_id)
+      const allowed = new Set<string>()
+      for (const d of (defs ?? []) as Array<{ alt_uom_id: string; base_uom_id: string }>) {
+        allowed.add(String(d.alt_uom_id))
+        allowed.add(String(d.base_uom_id))
+      }
+      if (allowed.size > 0 && !allowed.has(defaultUomId)) {
+        throw new Error("Default UOM must be part of the selected UOM Group definitions.")
+      }
+    }
+
+    if (config.key === "uom_group_definitions") {
+      const altQty = Number(data.alt_qty ?? 0)
+      const baseQty = Number(data.base_qty ?? 0)
+      const altUom = String(data.alt_uom_id ?? "")
+      const baseUom = String(data.base_uom_id ?? "")
+      if (!(altQty > 0) || !(baseQty > 0)) throw new Error("Alt Qty and Base Qty must be greater than 0.")
+      if (!altUom || !baseUom) throw new Error("Alt UOM and Base UOM are required.")
+    }
+
+    if (config.key === "price_list_items") {
+      const productId = String(data.product_id ?? "")
+      const uomId = String(data.uom_id ?? "")
+      if (productId && uomId) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const db = session.supabase as any
+        const { data: product } = await db.from("products").select("id, name, uom_group_id, base_uom_id, default_uom_id").eq("id", productId).eq("org_id", session.profile.org_id).maybeSingle()
+        if (!product) throw new Error("Selected product was not found.")
+        if (!product.uom_group_id || !(product.default_uom_id ?? product.base_uom_id)) {
+          throw new Error(`Product "${product.name ?? productId}" is incomplete for UOM setup.`)
+        }
+        const { data: defs } = await db
+          .from("uom_group_definitions")
+          .select("alt_uom_id, base_uom_id")
+          .eq("uom_group_id", product.uom_group_id)
+          .eq("org_id", session.profile.org_id)
+        const allowed = new Set<string>([String((product.default_uom_id ?? product.base_uom_id))])
+        for (const d of (defs ?? []) as Array<{ alt_uom_id: string; base_uom_id: string }>) {
+          allowed.add(String(d.alt_uom_id))
+          allowed.add(String(d.base_uom_id))
+        }
+        if (!allowed.has(uomId)) {
+          throw new Error("Selected UOM is not allowed for this product's UOM Group.")
+        }
+      }
+    }
+
+    // Block incomplete products from activation.
+    if (config.key === "products") {
+      const isActive = data.is_active === true || data.is_active === "true" || data.is_active === 1
+      if (isActive) {
+        const groupId = String(data.uom_group_id ?? "")
+        const baseUomId = String(data.base_uom_id ?? "")
+        if (!groupId || !baseUomId) {
+          throw new Error("Cannot activate product: UOM Group and Base / Inventory UOM are required.")
+        }
+      }
+    }
+
     if (!id && config.tenantScoped) {
       data.org_id = session.profile.org_id
     }

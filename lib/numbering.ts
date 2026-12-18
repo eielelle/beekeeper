@@ -65,6 +65,13 @@ export const NUMBERING_DEFINITIONS: readonly NumberingDefinition[] = [
     prefix: "UOM",
   },
   {
+    scope: "uom_groups.code",
+    table: "uom_groups",
+    column: "code",
+    label: "UOM group code",
+    prefix: "UGP",
+  },
+  {
     scope: "promos.code",
     table: "promos",
     column: "code",

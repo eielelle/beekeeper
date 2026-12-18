@@ -80,6 +80,9 @@ export default async function ProductDashboardPage() {
         <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/products/categories" />}>
           Categories
         </Button>
+        <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/products/uom-groups" />}>
+          UOM Groups
+        </Button>
       </div>
     </div>
   )
