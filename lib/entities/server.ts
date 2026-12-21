@@ -2,9 +2,28 @@ import "server-only"
 
 import type { Session } from "@/lib/auth"
 import { fieldDisplayLabel } from "./format"
+import {
+  FINANCE_CONFIG_META,
+  FINANCE_CONFIG_RELATIONS,
+  formatFinanceConfigDbError,
+  isFinanceConfigEntity,
+  isValidInt32,
+  validateFinanceConfigInput,
+} from "./finance-config-validation"
 import { formatOperationsDbError, validateOperationsValues } from "./operations-validation"
 import { validateEmployeeValues } from "./employee-validation"
 import { getEntity } from "./registry"
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isValidUuid(value: string) {
+  return UUID_PATTERN.test(value)
+}
+
+function escapeIlikePattern(value: string) {
+  return value.replace(/[\\%_]/g, "\\$&")
+}
 import {
   DEFAULT_PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
@@ -217,6 +236,18 @@ export function validateValues(
   const employeeErrors = validateEmployeeValues(config, values)
   if (Object.keys(employeeErrors).length) {
     throw new EntityValidationError(employeeErrors)
+  }
+
+  if (isFinanceConfigEntity(config.key)) {
+    const { fieldErrors, normalized } = validateFinanceConfigInput(
+      config.key,
+      values,
+      isCreate,
+    )
+    if (Object.keys(fieldErrors).length) {
+      throw new EntityValidationError(fieldErrors)
+    }
+    return normalized
   }
 
   const data: Record<string, unknown> = {}
@@ -494,6 +525,12 @@ export async function getEntityRow(
   if (!session.can(config.module, "view")) {
     return { config, row: null, error: "You can't view this module." }
   }
+  if (config.tenantScoped && !session.profile.org_id) {
+    return { config, row: null, error: "No organization is selected." }
+  }
+  if (isFinanceConfigEntity(config.key) && !isValidUuid(id)) {
+    return { config, row: null, error: "Invalid record ID." }
+  }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let query = (session.supabase as any).from(config.table).select("*").eq("id", id)
@@ -529,6 +566,9 @@ export async function listEntities(
   if (!session.can(config.module, "view")) {
     return { rows: [], total: 0, error: "You can't view this module." }
   }
+  if (config.tenantScoped && !session.profile.org_id) {
+    return { rows: [], total: 0, error: "No organization is selected." }
+  }
 
   // The dropdown is an untrusted input; only allow the published page sizes.
   const pageSize =
@@ -542,10 +582,13 @@ export async function listEntities(
     query = query.eq("org_id", session.profile.org_id)
   }
   if (options.search?.trim() && config.searchColumns.length) {
-    const terms = config.searchColumns
-      .map((column) => `${column}.ilike.%${options.search!.trim().replace(/[%,]/g, "")}%`)
-      .join(",")
-    query = query.or(terms)
+    const cleanSearch = options.search.trim().replace(/[%(),]/g, "")
+    if (cleanSearch) {
+      const terms = config.searchColumns
+        .map((column) => `${column}.ilike.%${cleanSearch}%`)
+        .join(",")
+      query = query.or(terms)
+    }
   }
   if (options.status && options.status !== "all") {
     query = query.eq("status", options.status)
@@ -584,6 +627,13 @@ export async function listEntities(
       field.type === "checkbox" ||
       field.type === "number"
     ) {
+      if (
+        field.type === "number" &&
+        field.name === "sort_order" &&
+        (typeof value !== "number" || !isValidInt32(value))
+      ) {
+        return { rows: [], total: 0 }
+      }
       query = query.eq(field.name, value)
     } else {
       const term = String(value).replace(/[%,]/g, "")
@@ -600,11 +650,19 @@ export async function listEntities(
     requestedField && config.fields.some((field) => field.name === requestedField)
       ? requestedField
       : null
-  query = query
-    .order(sortField ?? config.defaultOrder, {
-      ascending: sortField ? requestedSort!.direction === "asc" : false,
-    })
-    .range(start, start + pageSize - 1)
+  const defaultAscending =
+    isFinanceConfigEntity(config.key) && config.defaultOrder === "sort_order"
+  query = query.order(sortField ?? config.defaultOrder, {
+    ascending: sortField ? requestedSort!.direction === "asc" : defaultAscending,
+  })
+  if (
+    !sortField &&
+    defaultAscending &&
+    config.fields.some((field) => field.name === "name")
+  ) {
+    query = query.order("name", { ascending: true })
+  }
+  query = query.range(start, start + pageSize - 1)
 
   const { data, count, error } = await query
   if (error) return { rows: [], total: 0, error: error.message }
@@ -628,6 +686,9 @@ export async function relationOptions(
   if (!session.can(config.module, "view")) return { options: [], error: "No access." }
 
   const { table, field: valueField, labelField } = field.relation
+  if (isTenantScoped(table) && !session.profile.org_id) {
+    return { options: [], error: "No organization is selected." }
+  }
   const labelConfig = labelConfigFor(table, labelField)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let query = (session.supabase as any)
@@ -638,14 +699,25 @@ export async function relationOptions(
     query = query.eq("org_id", session.profile.org_id)
   }
 
-  const search = options.search?.trim().replace(/[%,]/g, "")
+  if (isFinanceConfigEntity(table)) {
+    query = query.eq("status", "active")
+  }
+
+  const search = options.search?.trim().replace(/[%(),]/g, "")
   if (search) {
     const columns = labelConfig.columns.length ? labelConfig.columns : [valueField]
     query = query.or(columns.map((column) => `${column}.ilike.%${search}%`).join(","))
   }
 
   const limit = options.limit && options.limit > 0 ? Math.min(options.limit, 100) : 200
-  const { data, error } = await query.order(labelConfig.orderBy, { ascending: true }).limit(limit)
+  if (isFinanceConfigEntity(table)) {
+    query = query
+      .order("sort_order", { ascending: true })
+      .order(labelConfig.orderBy, { ascending: true })
+  } else {
+    query = query.order(labelConfig.orderBy, { ascending: true })
+  }
+  const { data, error } = await query.limit(limit)
   if (error) return { options: [], error: error.message }
 
   return {
@@ -716,12 +788,110 @@ export async function saveEntity(
   if (!session.can(config.module, action)) {
     return { ok: false, error: `You can't ${action} in this module.` }
   }
+  if (config.tenantScoped && !session.profile.org_id) {
+    return { ok: false, error: "No organization is selected." }
+  }
+  if (id && isFinanceConfigEntity(config.key) && !isValidUuid(id)) {
+    return { ok: false, error: "Invalid record ID." }
+  }
 
   try {
     const data = validateValues(config, values, !id, {
       timeZone: session.organization?.timezone,
     })
     await validateRelations(session, config, data)
+
+    if (isFinanceConfigEntity(config.key)) {
+      if (id && Object.keys(data).length === 0) {
+        return { ok: false, error: "No valid fields provided to update." }
+      }
+
+      if (typeof data.name === "string" && session.profile.org_id) {
+        const orgId = session.profile.org_id
+        const targetLower = data.name.trim().toLowerCase()
+        let unchangedExistingName = false
+
+        if (id) {
+          const { data: existingRow, error: existingErr } = await from(session, config)
+            .select("id, name")
+            .eq("id", id)
+            .eq("org_id", orgId)
+            .maybeSingle()
+          if (existingErr) {
+            return { ok: false, error: existingErr.message }
+          }
+          if (!existingRow) {
+            return { ok: false, error: "Record not found." }
+          }
+          unchangedExistingName =
+            String(existingRow.name ?? "").trim().toLowerCase() === targetLower
+        }
+
+        if (!unchangedExistingName) {
+          const { data: candidates, error: dupErr } = await from(session, config)
+            .select("id, name")
+            .eq("org_id", orgId)
+            .ilike("name", `%${escapeIlikePattern(data.name)}%`)
+          if (dupErr) {
+            return { ok: false, error: dupErr.message }
+          }
+          const duplicate = ((candidates ?? []) as { id: string; name: string | null }[]).some(
+            (row) =>
+              String(row.id) !== String(id ?? "") &&
+              String(row.name ?? "").trim().toLowerCase() === targetLower,
+          )
+          if (duplicate) {
+            const singular = FINANCE_CONFIG_META[config.key].singular
+            throw new EntityValidationError({
+              name: `A ${singular} with this name already exists.`,
+            })
+          }
+        }
+      }
+    }
+
+    const financeRelations = FINANCE_CONFIG_RELATIONS[config.key]
+    if (financeRelations?.length && session.profile.org_id) {
+      const orgId = session.profile.org_id
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const db = session.supabase as any
+      let existingRecord: Record<string, unknown> | null = null
+      if (id) {
+        const { data: current } = await from(session, config)
+          .select(financeRelations.map((rel) => rel.field).join(", "))
+          .eq("id", id)
+          .eq("org_id", orgId)
+          .maybeSingle()
+        existingRecord = (current as Record<string, unknown> | null) ?? null
+      }
+
+      const relErrors: Record<string, string> = {}
+      for (const rel of financeRelations) {
+        const nextVal = data[rel.field]
+        if (typeof nextVal !== "string" || !nextVal) continue
+        if (existingRecord && String(existingRecord[rel.field] ?? "") === nextVal) {
+          continue
+        }
+        const { data: targetRow, error: targetErr } = await db
+          .from(rel.table)
+          .select("id, status")
+          .eq("id", nextVal)
+          .eq("org_id", orgId)
+          .maybeSingle()
+        if (targetErr) {
+          return { ok: false, error: targetErr.message }
+        }
+        if (!targetRow) {
+          relErrors[rel.field] = `${rel.label} must belong to your organization.`
+        } else if (String(targetRow.status) !== "active") {
+          relErrors[rel.field] =
+            `Selected ${rel.label.toLowerCase()} is inactive. Choose an active option.`
+        }
+      }
+      if (Object.keys(relErrors).length) {
+        throw new EntityValidationError(relErrors)
+      }
+    }
 
     // UOM rules (v2): UOM group + group definitions define allowed conversions.
     if (config.key === "products") {
@@ -816,11 +986,21 @@ export async function saveEntity(
     }
 
     let savedId = id
-    const { data: result, error } = id
-      ? await from(session, config).update(data).eq("id", id).select("id").single()
+    let updateQuery = id ? from(session, config).update(data).eq("id", id) : null
+    if (updateQuery && isFinanceConfigEntity(config.key) && config.tenantScoped) {
+      updateQuery = updateQuery.eq("org_id", session.profile.org_id)
+    }
+    const { data: result, error } = updateQuery
+      ? await updateQuery.select("id").single()
       : await from(session, config).insert(data).select("id").single()
 
-    if (error) return { ok: false, error: formatOperationsDbError(config.table, error.message) }
+    if (error) {
+      const formatted = formatFinanceConfigDbError(
+        config.table,
+        formatOperationsDbError(config.table, error.message),
+      )
+      return { ok: false, error: formatted }
+    }
     savedId = String(result?.id ?? id ?? "")
 
     await session.supabase.rpc("log_audit", {
@@ -858,9 +1038,47 @@ export async function removeEntity(
   if (!session.can(config.module, "delete")) {
     return { ok: false, error: "You can't delete in this module." }
   }
+  if (config.tenantScoped && !session.profile.org_id) {
+    return { ok: false, error: "No organization is selected." }
+  }
+  if (isFinanceConfigEntity(config.key) && !isValidUuid(id)) {
+    return { ok: false, error: "Invalid record ID." }
+  }
 
-  const { error } = await from(session, config).delete().eq("id", id)
-  if (error) return { ok: false, error: error.message }
+  if (isFinanceConfigEntity(config.key) && session.profile.org_id) {
+    const meta = FINANCE_CONFIG_META[config.key]
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const db = session.supabase as any
+    const { count, error: refError } = await db
+      .from(meta.refTable)
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", session.profile.org_id)
+      .eq(meta.refColumn, id)
+
+    if (refError) {
+      return { ok: false, error: refError.message }
+    }
+    if ((count ?? 0) > 0) {
+      const noun = count === 1 ? meta.refSingular : meta.refPlural
+      return {
+        ok: false,
+        error: `Cannot delete this ${meta.singular} because it is used by ${count} ${noun}. Set its status to Inactive instead.`,
+      }
+    }
+  }
+
+  if (isFinanceConfigEntity(config.key)) {
+    const { data: deleted, error } = await from(session, config)
+      .delete()
+      .eq("id", id)
+      .eq("org_id", session.profile.org_id)
+      .select("id")
+    if (error) return { ok: false, error: error.message }
+    if (!deleted?.length) return { ok: false, error: "Record not found." }
+  } else {
+    const { error } = await from(session, config).delete().eq("id", id)
+    if (error) return { ok: false, error: error.message }
+  }
 
   await session.supabase.rpc("log_audit", {
     p_module: config.module,

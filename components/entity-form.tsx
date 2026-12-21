@@ -10,9 +10,9 @@ import { OutletLocationPicker } from "@/components/outlet-location-picker"
 import { SearchableRelationCombobox } from "@/components/searchable-relation-combobox"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { isFinanceConfigEntity } from "@/lib/entities/finance-config-validation"
 import { fieldDisplayLabel } from "@/lib/entities/format"
-import type { EntityConfig, EntityRow, FieldDef } from "@/lib/entities/types"
-import { numberingPreviewFor, type NumberingPreviews } from "@/lib/numbering"
+import type { EntityConfig, FieldDef } from "@/lib/entities/types"
 
 export function EntityForm({
   config,
@@ -62,10 +62,10 @@ export function EntityForm({
             source?.type === "relation"
               ? (relationOptions[condition.field] ?? [])
               : []
-          return (
-            options.find((option) => option.value === selected)?.label ===
-            condition.label
-          )
+          const selectedLabel =
+            options.find((option) => option.value === selected)?.label ??
+            relationLabels?.[condition.field]
+          return selectedLabel === condition.label
         })
         .map((field: FieldDef) => {
           if (config.key === "products" && field.name === "tax_rate_id")
@@ -97,6 +97,7 @@ export function EntityForm({
                 id={field.name}
                 label={fieldDisplayLabel(field)}
                 required={field.required}
+                error={error}
                 hint={field.hint}
                 className={field.wide ? "sm:col-span-2" : undefined}
               >
@@ -252,6 +253,7 @@ export function EntityForm({
                 id={field.name}
                 label={fieldDisplayLabel(field)}
                 required={field.required}
+                error={error}
                 hint={
                   field.hint ??
                   (field.type === "json" ? "Enter valid JSON." : undefined)
@@ -329,6 +331,11 @@ export function EntityForm({
             const missingSelection =
               Boolean(value) &&
               !options.some((option) => option.value === value)
+            const hideEmptyOption =
+              isFinanceConfigEntity(config.key) &&
+              field.name === "status" &&
+              options.length > 0 &&
+              Boolean(value)
 
             return (
               <Field
@@ -336,6 +343,7 @@ export function EntityForm({
                 id={field.name}
                 label={fieldDisplayLabel(field)}
                 required={field.required}
+                error={error}
                 hint={field.hint}
                 className={field.wide ? "sm:col-span-2" : undefined}
               >
@@ -349,7 +357,7 @@ export function EntityForm({
                   aria-invalid={Boolean(error)}
                   aria-describedby={describedBy}
                 >
-                  <option value="">- None -</option>
+                  {!hideEmptyOption ? <option value="">- None -</option> : null}
                   {missingSelection ? (
                     <option value={value}>
                       {field.type === "select"
@@ -375,6 +383,7 @@ export function EntityForm({
                 id={field.name}
                 label={fieldDisplayLabel(field)}
                 required={field.required}
+                error={error}
                 hint={field.hint}
                 className={field.wide ? "sm:col-span-2" : undefined}
               >
@@ -416,12 +425,16 @@ export function EntityForm({
             )
           }
 
+          const isFinanceSortOrder =
+            isFinanceConfigEntity(config.key) && field.name === "sort_order"
+
           return (
             <Field
               key={field.name}
               id={field.name}
               label={fieldDisplayLabel(field)}
               required={field.required}
+              error={error}
               hint={field.hint}
               className={field.wide ? "sm:col-span-2" : undefined}
             >
@@ -440,13 +453,21 @@ export function EntityForm({
                           : "text"
                 }
                 min={
-                  config.key === "visits" &&
-                  field.name === "planned_date" &&
-                  !isEditing
-                    ? todayLocalDate
+                  isFinanceSortOrder
+                    ? 0
+                    : config.key === "visits" &&
+                        field.name === "planned_date" &&
+                        !isEditing
+                      ? todayLocalDate
+                      : undefined
+                }
+                step={
+                  field.type === "number"
+                    ? isFinanceSortOrder
+                      ? "1"
+                      : "any"
                     : undefined
                 }
-                step={field.type === "number" ? "any" : undefined}
                 value={value}
                 onChange={(event) => onChange(field.name, event.target.value)}
                 placeholder={field.placeholder}

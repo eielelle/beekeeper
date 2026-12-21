@@ -99,6 +99,9 @@ export async function importCsv(
   }
 
   revalidatePath(`/${config.module.replace("_", "-")}`)
+  if (config.module === "expenses") {
+    revalidatePath("/(app)/expenses/[entity]", "page")
+  }
 
   return {
     status: "success",
