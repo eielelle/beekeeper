@@ -937,60 +937,6 @@ export function EntityManager({
     })
   }
 
-  function moveKanbanCard(row: EntityRow, nextValue: string) {
-    if (!kanbanConfig || !row.id) return
-    const groupBy = kanbanConfig.groupBy ?? "status"
-    const groupField = config.fields.find((field) => field.name === groupBy)
-    const targetLabel =
-      groupField?.type === "relation"
-        ? (kanbanColumnOptions.find((opt) => opt.value === nextValue)?.label ??
-          kanbanConfig.columns?.find((opt) => opt.value === nextValue)?.label)
-        : undefined
-
-    const previousRows = rows
-    setError(null)
-    setRows((current) =>
-      current.map((item) => {
-        if (item.id !== row.id) return item
-        const nextLabels =
-          targetLabel !== undefined
-            ? { ...(item.__labels ?? {}), [groupBy]: targetLabel }
-            : item.__labels
-        return {
-          ...item,
-          [groupBy]: nextValue,
-          ...(nextLabels ? { __labels: nextLabels } : {}),
-        }
-      })
-    )
-
-    startTransition(async () => {
-      toast.loading(`Updating ${config.singular.toLowerCase()}...`, { id: "kanban-move" })
-      try {
-        const result = await saveEntityAction(config.key, String(row.id), {
-          [groupBy]: nextValue,
-        })
-        toast.dismiss("kanban-move")
-        if (!result.ok) {
-          setRows(previousRows)
-          toast.error(result.error ?? `Could not move this ${config.singular.toLowerCase()}.`)
-          setError(result.error ?? `Could not move this ${config.singular.toLowerCase()}.`)
-          return
-        }
-        toast.success(`${config.singular} updated.`)
-      } catch (caught) {
-        toast.dismiss("kanban-move")
-        setRows(previousRows)
-        const message =
-          caught instanceof Error
-            ? caught.message
-            : `Could not move this ${config.singular.toLowerCase()}.`
-        toast.error(message)
-        setError(message)
-      }
-    })
-  }
-
   function remove() {
     if (!deleting?.id) return
     startTransition(async () => {
@@ -1370,20 +1316,9 @@ export function EntityManager({
           kanbanConfig={kanbanConfig}
           columnOptions={kanbanColumnOptions}
           loadingColumns={loadingKanbanColumns}
-          canUpdate={canUpdate}
-          canDelete={canDelete}
-          childCount={childCount}
-          pending={pending}
           getCellValue={(row, column, field) => cellValue(config, row, column, field)}
           getColumnLabel={(column, field) => columnLabel(config, column, field)}
           getStatusVariant={statusVariant}
-          onEdit={(row) =>
-            config.key === "employees" && row.id
-              ? router.push(`/employees/${row.id}/edit`)
-              : openForm(row)
-          }
-          onDelete={(row) => setDeleting(row)}
-          onMove={moveKanbanCard}
         />
       ) : (
         <div className="min-h-0 flex-1 overflow-x-auto">

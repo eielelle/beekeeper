@@ -1,14 +1,9 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
-import { GripVerticalIcon, LayersIcon, PencilIcon, Trash2Icon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { fieldDisplayLabel } from "@/lib/entities/format"
 import type { EntityConfig, EntityRow, FieldDef } from "@/lib/entities/types"
-import { cn } from "@/lib/utils"
 
 export type EntityKanbanColumn = {
   value: string
@@ -41,6 +36,15 @@ export function resolveKanbanConfig(
   return kanban === true ? {} : kanban
 }
 
+function isEmptyDisplay(text: string): boolean {
+  const trimmed = text.trim()
+  return trimmed === "" || trimmed === "-" || trimmed === "—"
+}
+
+/**
+ * Read-only Kanban board view for `EntityManager`.
+ * Groups the current rows into vertical columns based on `kanbanConfig.groupBy`.
+ */
 export function EntityKanban({
   config,
   rows,
@@ -48,16 +52,9 @@ export function EntityKanban({
   kanbanConfig,
   columnOptions,
   loadingColumns,
-  canUpdate,
-  canDelete,
-  childCount,
-  pending,
   getCellValue,
   getColumnLabel,
   getStatusVariant,
-  onEdit,
-  onDelete,
-  onMove,
 }: {
   config: EntityConfig
   rows: EntityRow[]
@@ -65,23 +62,12 @@ export function EntityKanban({
   kanbanConfig: EntityKanbanConfig
   columnOptions: EntityKanbanColumn[]
   loadingColumns: boolean
-  canUpdate: boolean
-  canDelete: boolean
-  childCount: number
-  pending: boolean
   getCellValue: (row: EntityRow, column: string, field?: FieldDef) => string
   getColumnLabel: (column: string, field?: FieldDef) => string
   getStatusVariant: (value: unknown) => "secondary" | "destructive" | "outline"
-  onEdit: (row: EntityRow) => void
-  onDelete: (row: EntityRow) => void
-  onMove: (row: EntityRow, nextValue: string) => void
 }) {
-  const [draggingId, setDraggingId] = React.useState<string | null>(null)
-  const [dragOverCol, setDragOverCol] = React.useState<string | null>(null)
-
   const groupBy = kanbanConfig.groupBy ?? "status"
   const groupField = config.fields.find((item) => item.name === groupBy)
-  const canMove = Boolean(canUpdate && !config.readOnly && groupField && !groupField.readOnly)
 
   const columns = React.useMemo<EntityKanbanColumn[]>(() => {
     const base: EntityKanbanColumn[] =
@@ -148,25 +134,6 @@ export function EntityKanban({
     return map
   }, [columns, rows, groupBy])
 
-  const movableColumns = React.useMemo(
-    () => columns.filter((col) => col.value !== UNASSIGNED_VALUE),
-    [columns],
-  )
-
-  function handleDrop(targetValue: string) {
-    setDragOverCol(null)
-    if (!draggingId || !canMove || targetValue === UNASSIGNED_VALUE) {
-      setDraggingId(null)
-      return
-    }
-    const row = rows.find((item) => String(item.id ?? "") === draggingId)
-    setDraggingId(null)
-    if (!row?.id) return
-    const currentValue = row[groupBy] === null || row[groupBy] === undefined ? "" : String(row[groupBy])
-    if (currentValue === targetValue) return
-    onMove(row, targetValue)
-  }
-
   if (loadingColumns && columns.length === 0) {
     return (
       <div className="flex min-h-48 flex-1 items-center justify-center p-6 text-xs text-muted-foreground">
@@ -180,30 +147,11 @@ export function EntityKanban({
       <div className="flex min-h-full items-start gap-3 pb-2">
         {columns.map((column) => {
           const items = groupedRows.get(column.value) ?? []
-          const isDropTarget = dragOverCol === column.value && column.value !== UNASSIGNED_VALUE
 
           return (
             <section
               key={column.value}
-              onDragOver={(event) => {
-                if (!canMove || column.value === UNASSIGNED_VALUE) return
-                event.preventDefault()
-                event.dataTransfer.dropEffect = "move"
-                if (dragOverCol !== column.value) setDragOverCol(column.value)
-              }}
-              onDragLeave={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                  setDragOverCol((current) => (current === column.value ? null : current))
-                }
-              }}
-              onDrop={(event) => {
-                event.preventDefault()
-                handleDrop(column.value)
-              }}
-              className={cn(
-                "flex w-72 shrink-0 flex-col rounded-md border bg-muted/30 transition-colors",
-                isDropTarget && "border-primary bg-primary/5",
-              )}
+              className="flex w-72 shrink-0 flex-col rounded-md border bg-muted/30"
             >
               <header className="flex items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -230,78 +178,36 @@ export function EntityKanban({
                 ) : (
                   items.map((row, index) => {
                     const rowId = String(row.id ?? `${column.value}-${index}`)
-                    const titleFieldDef = config.fields.find((f) => f.name === titleField)
-                    const titleText = getCellValue(row, titleField, titleFieldDef)
-                    const currentValue =
-                      row[groupBy] === null || row[groupBy] === undefined ? "" : String(row[groupBy])
-                    const isDragging = draggingId === rowId
+                    const primaryFieldDef = config.fields.find((f) => f.name === titleField)
+                    let resolvedTitleField = titleField
+                    let titleText = getCellValue(row, titleField, primaryFieldDef)
+
+                    if (isEmptyDisplay(titleText)) {
+                      for (const candidate of detailFields) {
+                        const def = config.fields.find((f) => f.name === candidate)
+                        const candidateVal = getCellValue(row, candidate, def)
+                        if (!isEmptyDisplay(candidateVal)) {
+                          resolvedTitleField = candidate
+                          titleText = candidateVal
+                          break
+                        }
+                      }
+                    }
+
+                    const cardDetails = detailFields.filter((col) => col !== resolvedTitleField)
 
                     return (
                       <article
                         key={rowId}
-                        draggable={Boolean(canMove && row.id)}
-                        onDragStart={(event) => {
-                          if (!canMove || !row.id) return
-                          setDraggingId(String(row.id))
-                          event.dataTransfer.effectAllowed = "move"
-                          event.dataTransfer.setData("text/plain", String(row.id))
-                        }}
-                        onDragEnd={() => {
-                          setDraggingId(null)
-                          setDragOverCol(null)
-                        }}
-                        className={cn(
-                          "rounded-md border bg-card p-3 shadow-xs transition-opacity",
-                          canMove && row.id && "cursor-grab active:cursor-grabbing",
-                          isDragging && "opacity-50",
-                        )}
+                        className="rounded-md border bg-card p-3 shadow-xs"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex min-w-0 items-start gap-1.5">
-                            {canMove && row.id ? (
-                              <GripVerticalIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/60" />
-                            ) : null}
-                            <p className="truncate text-xs font-medium text-foreground" title={titleText}>
-                              {titleText}
-                            </p>
-                          </div>
+                        <p className="truncate text-xs font-medium text-foreground" title={titleText}>
+                          {titleText}
+                        </p>
 
-                          <div className="flex shrink-0 items-center gap-0.5">
-                            {childCount > 0 && row.id ? (
-                              <Link
-                                href={`/${config.module}/${config.key}/${row.id}`}
-                                aria-label="Manage related records"
-                                className="inline-flex size-6 items-center justify-center text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                              >
-                                <LayersIcon className="size-3.5" />
-                              </Link>
-                            ) : null}
-                            {canUpdate ? (
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                onClick={() => onEdit(row)}
-                                aria-label={`Edit ${config.singular}`}
-                              >
-                                <PencilIcon />
-                              </Button>
-                            ) : null}
-                            {canDelete ? (
-                              <Button
-                                variant="ghost"
-                                size="icon-xs"
-                                onClick={() => onDelete(row)}
-                                aria-label={`Delete ${config.singular}`}
-                              >
-                                <Trash2Icon />
-                              </Button>
-                            ) : null}
-                          </div>
-                        </div>
-
-                        {detailFields.length > 0 ? (
+                        {cardDetails.length > 0 ? (
                           <dl className="mt-2 space-y-1">
-                            {detailFields.map((col) => {
+                            {cardDetails.map((col) => {
                               const field = config.fields.find((f) => f.name === col)
                               const val = getCellValue(row, col, field)
                               return (
@@ -316,32 +222,6 @@ export function EntityKanban({
                               )
                             })}
                           </dl>
-                        ) : null}
-
-                        {canMove && row.id && movableColumns.length > 1 ? (
-                          <div className="mt-2.5 border-t pt-2">
-                            <select
-                              aria-label={`Move ${titleText} ${fieldDisplayLabel(groupField) || groupBy}`}
-                              value={currentValue}
-                              disabled={pending}
-                              onChange={(event) => {
-                                const next = event.target.value
-                                if (next && next !== currentValue) onMove(row, next)
-                              }}
-                              className="h-7 w-full border border-input bg-background px-2 text-[11px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 [color-scheme:light] dark:bg-card dark:[color-scheme:dark]"
-                            >
-                              {!currentValue ? <option value="">— Select —</option> : null}
-                              {movableColumns.map((opt) => (
-                                <option
-                                  key={opt.value}
-                                  value={opt.value}
-                                  className="bg-background text-foreground dark:bg-card"
-                                >
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
                         ) : null}
                       </article>
                     )
