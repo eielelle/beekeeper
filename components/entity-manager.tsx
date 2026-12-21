@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import * as React from "react"
 import { useRouter } from "next/navigation"
@@ -18,18 +18,26 @@ import {
   EyeIcon,
   FileTextIcon,
   FilterIcon,
+  KanbanIcon,
   LayersIcon,
   LoaderCircleIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
+  Table2Icon,
   Trash2Icon,
   XIcon,
 } from "lucide-react"
 
 import { EmptyState } from "@/components/empty-state"
 import { EntityForm } from "@/components/entity-form"
+import {
+  EntityKanban,
+  resolveKanbanConfig,
+  type EntityKanbanColumn,
+  type EntityKanbanConfig,
+} from "@/components/entity-kanban"
 import { initialFormValues } from "@/lib/entities/initial-values"
 import { Field } from "@/components/form-field"
 import { FormError } from "@/components/form-message"
@@ -345,6 +353,8 @@ function cellValue(
   return displayValue(raw, field)
 }
 
+export type { EntityKanbanConfig }
+
 export function EntityManager({
   config,
   initialRows,
@@ -353,6 +363,7 @@ export function EntityManager({
   canUpdate,
   canDelete,
   currentOwnerId,
+  kanban,
 }: {
   config: EntityConfig
   initialRows: EntityRow[]
@@ -361,7 +372,19 @@ export function EntityManager({
   canUpdate: boolean
   canDelete: boolean
   currentOwnerId?: string | null
+  /**
+   * Enables the Table / Kanban view toggle in the toolbar.
+   * Pass `true` to group by `status`, or an `EntityKanbanConfig` object
+   * to customize `groupBy`, `titleField`, `cardFields`, `columns`, or `defaultView`.
+   */
+  kanban?: boolean | EntityKanbanConfig
 }) {
+  const kanbanConfig = React.useMemo(() => resolveKanbanConfig(kanban), [kanban])
+  const [viewMode, setViewMode] = React.useState<"table" | "kanban">(() =>
+    kanbanConfig?.defaultView === "kanban" ? "kanban" : "table"
+  )
+  const [kanbanColumnOptions, setKanbanColumnOptions] = React.useState<EntityKanbanColumn[]>([])
+  const [loadedKanbanKey, setLoadedKanbanKey] = React.useState<string | null>(null)
   const [rows, setRows] = React.useState(initialRows)
   const [total, setTotal] = React.useState(initialTotal)
   const [page, setPage] = React.useState(1)
@@ -411,6 +434,45 @@ export function EntityManager({
   const [pending, startTransition] = React.useTransition()
   const router = useRouter()
   const formRequestRef = React.useRef(0)
+
+  const kanbanGroupBy = kanbanConfig?.groupBy ?? "status"
+  const kanbanGroupField = kanbanConfig
+    ? config.fields.find((field) => field.name === kanbanGroupBy)
+    : undefined
+  const kanbanLoadKey =
+    kanbanConfig &&
+      viewMode === "kanban" &&
+      !kanbanConfig.columns?.length &&
+      kanbanGroupField &&
+      (kanbanGroupField.type === "relation" || Boolean(kanbanGroupField.masterDataType))
+      ? `${config.key}:${kanbanGroupField.name}`
+      : null
+  const loadingKanbanColumns = Boolean(kanbanLoadKey && loadedKanbanKey !== kanbanLoadKey)
+
+  // Load Kanban column options lazily when grouping by a relation or master-data field.
+  React.useEffect(() => {
+    if (!kanbanLoadKey || !kanbanGroupField) return
+
+    let cancelled = false
+    const loader = kanbanGroupField.masterDataType
+      ? fetchMasterDataOptions(kanbanGroupField.masterDataType)
+      : fetchRelationOptions(config.key, kanbanGroupField.name)
+
+    void loader
+      .then((res) => {
+        if (!cancelled) {
+          setKanbanColumnOptions(res.options ?? [])
+          setLoadedKanbanKey(kanbanLoadKey)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadedKanbanKey(kanbanLoadKey)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [kanbanLoadKey, kanbanGroupField, config.key])
 
   // Product-aware UOM filtering for price list items (v2: from UOM group definitions).
   React.useEffect(() => {
@@ -577,10 +639,10 @@ export function EntityManager({
         const [results, previewResult] = await Promise.all([
           relationFields.length
             ? Promise.all(
-                relationFields.map((field) =>
-                  fetchRelationOptions(config.key, field.name)
-                )
+              relationFields.map((field) =>
+                fetchRelationOptions(config.key, field.name)
               )
+            )
             : Promise.resolve([]),
           needsPreview
             ? fetchNumberingPreviewsAction()
@@ -657,10 +719,10 @@ export function EntityManager({
         const [results, previewResult] = await Promise.all([
           relationFields.length
             ? Promise.all(
-                relationFields.map((field) =>
-                  fetchRelationOptions(config.key, field.name)
-                )
+              relationFields.map((field) =>
+                fetchRelationOptions(config.key, field.name)
               )
+            )
             : Promise.resolve([]),
           needsPreview
             ? fetchNumberingPreviewsAction()
@@ -964,9 +1026,9 @@ export function EntityManager({
       const options =
         field.type === "checkbox"
           ? [
-              { value: "true", label: "Yes" },
-              { value: "false", label: "No" },
-            ]
+            { value: "true", label: "Yes" },
+            { value: "false", label: "No" },
+          ]
           : field.masterDataType || field.type === "relation"
             ? (filterOptions[field.name] ?? [])
             : (field.options ?? [])
@@ -1104,6 +1166,37 @@ export function EntityManager({
         </form>
 
         <div className="flex flex-wrap items-center gap-2">
+          {kanbanConfig ? (
+            <div
+              role="group"
+              aria-label="View mode"
+              className="inline-flex items-center rounded-md border border-input bg-muted/30 p-0.5"
+            >
+              <Button
+                type="button"
+                variant={viewMode === "table" ? "secondary" : "ghost"}
+                size="xs"
+                onClick={() => setViewMode("table")}
+                aria-pressed={viewMode === "table"}
+                className="h-6 gap-1 px-2 text-xs"
+              >
+                <Table2Icon className="size-3.5" />
+                Table
+              </Button>
+              <Button
+                type="button"
+                variant={viewMode === "kanban" ? "secondary" : "ghost"}
+                size="xs"
+                onClick={() => setViewMode("kanban")}
+                aria-pressed={viewMode === "kanban"}
+                className="h-6 gap-1 px-2 text-xs"
+              >
+                <KanbanIcon className="size-3.5" />
+                Kanban
+              </Button>
+            </div>
+          ) : null}
+
           <Button
             variant="outline"
             size="sm"
@@ -1215,6 +1308,18 @@ export function EntityManager({
             />
           )}
         </div>
+      ) : kanbanConfig && viewMode === "kanban" ? (
+        <EntityKanban
+          config={config}
+          rows={displayRows}
+          visibleColumns={visibleColumns}
+          kanbanConfig={kanbanConfig}
+          columnOptions={kanbanColumnOptions}
+          loadingColumns={loadingKanbanColumns}
+          getCellValue={(row, column, field) => cellValue(config, row, column, field)}
+          getColumnLabel={(column, field) => columnLabel(config, column, field)}
+          getStatusVariant={statusVariant}
+        />
       ) : (
         <div className="min-h-0 flex-1 overflow-x-auto">
           <table className="w-full border-collapse text-xs">
@@ -1323,9 +1428,9 @@ export function EntityManager({
                             "px-3 py-2 align-top tabular-nums",
                             columnIndex === 0 && "sticky left-0 z-10",
                             columnIndex === 0 &&
-                              (selected
-                                ? "bg-primary/5"
-                                : "bg-card group-hover:bg-muted/30")
+                            (selected
+                              ? "bg-primary/5"
+                              : "bg-card group-hover:bg-muted/30")
                           )}
                         >
                           {isConversionColumn ? (
@@ -1420,202 +1525,202 @@ export function EntityManager({
                         onClick={(event) => event.stopPropagation()}
                       >
                         <TooltipProvider>
-                        {rowViewPhoto ? (
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            onClick={() =>
-                              setViewingPhoto(
-                                config.key === "attendances"
-                                  ? attendancePhotoView(inPhoto, outPhoto)
-                                  : singlePhotoView(rowViewPhoto)
-                              )
-                            }
-                            aria-label="View attendance photo"
-                          >
-                            <EyeIcon />
-                          </Button>
-                        ) : null}
-                        {config.key === "employees" && row.id ? (
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={
-                                <Link
-                                  href={`/employees/201/${row.id}`}
-                                  aria-label="View 201 file"
-                                  className="inline-flex size-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                />
+                          {rowViewPhoto ? (
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={() =>
+                                setViewingPhoto(
+                                  config.key === "attendances"
+                                    ? attendancePhotoView(inPhoto, outPhoto)
+                                    : singlePhotoView(rowViewPhoto)
+                                )
                               }
+                              aria-label="View attendance photo"
                             >
-                              <FileTextIcon className="size-3.5" />
-                            </TooltipTrigger>
-                            <TooltipContent>View 201 file</TooltipContent>
-                          </Tooltip>
-                        ) : null}
-                        {childCount > 0 && row.id ? (
-                          config.key === "employees" ? (
+                              <EyeIcon />
+                            </Button>
+                          ) : null}
+                          {config.key === "employees" && row.id ? (
                             <Tooltip>
                               <TooltipTrigger
                                 render={
                                   <Link
-                                    href={`/${config.module}/${config.key}/${row.id}`}
-                                    aria-label="Manage employee details"
+                                    href={`/employees/201/${row.id}`}
+                                    aria-label="View 201 file"
                                     className="inline-flex size-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                   />
                                 }
                               >
-                                <LayersIcon className="size-3.5" />
+                                <FileTextIcon className="size-3.5" />
                               </TooltipTrigger>
-                              <TooltipContent>Manage employee details</TooltipContent>
+                              <TooltipContent>View 201 file</TooltipContent>
                             </Tooltip>
-                          ) : (
-                            <Link
-                              href={`/${config.module}/${config.key}/${row.id}`}
-                              aria-label="Manage related records"
-                              className="inline-flex size-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                            >
-                              <LayersIcon className="size-3.5" />
-                            </Link>
-                          )
-                        ) : null}
-                        {config.key === "uom_groups" ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  aria-label={`UOM group actions for ${String(row.name ?? row.code ?? row.id ?? "row")}`}
-                                />
-                              }
-                            >
-                              <MoreHorizontalIcon />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56">
-                              <DropdownMenuItem onClick={() => void openUomGroupDefinitions(row)}>
-                                UOM Group Definitions
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : null}
-                        {config.key === "leads" ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  aria-label={`Lead actions for ${String(
-                                    row.first_name ?? row.company ?? row.id ?? "row",
-                                  )}`}
-                                />
-                              }
-                            >
-                              <MoreHorizontalIcon />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56">
-                              {canUpdate && (!row.converted_account || !row.converted_contact || !row.converted_opportunity) ? (
-                                <>
-                                  <DropdownMenuSub>
-                                    <DropdownMenuSubTrigger>
-                                      Convert to
-                                    </DropdownMenuSubTrigger>
-                                    <DropdownMenuSubContent>
-                                      {!row.converted_opportunity ? (
-                                        <DropdownMenuItem onClick={() => openConvertDialog(row, "opportunity")}>
-                                          Opportunity
-                                        </DropdownMenuItem>
-                                      ) : null}
-                                      {!row.converted_contact ? (
-                                        <DropdownMenuItem onClick={() => openConvertDialog(row, "contact")}>
-                                          Contact
-                                        </DropdownMenuItem>
-                                      ) : null}
-                                      {!row.converted_account ? (
-                                        <DropdownMenuItem onClick={() => openConvertDialog(row, "account")}>
-                                          Account
-                                        </DropdownMenuItem>
-                                      ) : null}
-                                    </DropdownMenuSubContent>
-                                  </DropdownMenuSub>
-                                  <DropdownMenuItem onClick={() => row.id && router.push(`/leads/${row.id}/convert`)}>
-                                    Multi-conversion setup
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                </>
-                              ) : null}
-                              {canCreate ? (
-                                <DropdownMenuItem onClick={() => openDuplicate(row)}>
-                                  <CopyIcon />
-                                  Duplicate
-                                </DropdownMenuItem>
-                              ) : null}
-                              {!canCreate && !((canUpdate && (!row.converted_account || !row.converted_contact || !row.converted_opportunity))) ? (
-                                <DropdownMenuItem disabled>No actions available</DropdownMenuItem>
-                              ) : null}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : null}
-                        {canUpdate ? (
-                          config.key === "employees" ? (
-                            <Tooltip>
-                              <TooltipTrigger
+                          ) : null}
+                          {childCount > 0 && row.id ? (
+                            config.key === "employees" ? (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <Link
+                                      href={`/${config.module}/${config.key}/${row.id}`}
+                                      aria-label="Manage employee details"
+                                      className="inline-flex size-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                    />
+                                  }
+                                >
+                                  <LayersIcon className="size-3.5" />
+                                </TooltipTrigger>
+                                <TooltipContent>Manage employee details</TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <Link
+                                href={`/${config.module}/${config.key}/${row.id}`}
+                                aria-label="Manage related records"
+                                className="inline-flex size-7 items-center justify-center border border-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                              >
+                                <LayersIcon className="size-3.5" />
+                              </Link>
+                            )
+                          ) : null}
+                          {config.key === "uom_groups" ? (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
                                 render={
                                   <Button
                                     variant="ghost"
                                     size="icon-xs"
-                                    onClick={() =>
-                                      config.key === "employees" && row.id
-                                        ? router.push(`/employees/${row.id}/edit`)
-                                        : openForm(row)
-                                    }
-                                    aria-label="Edit employee"
+                                    aria-label={`UOM group actions for ${String(row.name ?? row.code ?? row.id ?? "row")}`}
                                   />
                                 }
+                              >
+                                <MoreHorizontalIcon />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-56">
+                                <DropdownMenuItem onClick={() => void openUomGroupDefinitions(row)}>
+                                  UOM Group Definitions
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          ) : null}
+                          {config.key === "leads" ? (
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
+                                  <Button
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-label={`Lead actions for ${String(
+                                      row.first_name ?? row.company ?? row.id ?? "row",
+                                    )}`}
+                                  />
+                                }
+                              >
+                                <MoreHorizontalIcon />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-56">
+                                {canUpdate && (!row.converted_account || !row.converted_contact || !row.converted_opportunity) ? (
+                                  <>
+                                    <DropdownMenuSub>
+                                      <DropdownMenuSubTrigger>
+                                        Convert to
+                                      </DropdownMenuSubTrigger>
+                                      <DropdownMenuSubContent>
+                                        {!row.converted_opportunity ? (
+                                          <DropdownMenuItem onClick={() => openConvertDialog(row, "opportunity")}>
+                                            Opportunity
+                                          </DropdownMenuItem>
+                                        ) : null}
+                                        {!row.converted_contact ? (
+                                          <DropdownMenuItem onClick={() => openConvertDialog(row, "contact")}>
+                                            Contact
+                                          </DropdownMenuItem>
+                                        ) : null}
+                                        {!row.converted_account ? (
+                                          <DropdownMenuItem onClick={() => openConvertDialog(row, "account")}>
+                                            Account
+                                          </DropdownMenuItem>
+                                        ) : null}
+                                      </DropdownMenuSubContent>
+                                    </DropdownMenuSub>
+                                    <DropdownMenuItem onClick={() => row.id && router.push(`/leads/${row.id}/convert`)}>
+                                      Multi-conversion setup
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                  </>
+                                ) : null}
+                                {canCreate ? (
+                                  <DropdownMenuItem onClick={() => openDuplicate(row)}>
+                                    <CopyIcon />
+                                    Duplicate
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {!canCreate && !((canUpdate && (!row.converted_account || !row.converted_contact || !row.converted_opportunity))) ? (
+                                  <DropdownMenuItem disabled>No actions available</DropdownMenuItem>
+                                ) : null}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          ) : null}
+                          {canUpdate ? (
+                            config.key === "employees" ? (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      onClick={() =>
+                                        config.key === "employees" && row.id
+                                          ? router.push(`/employees/${row.id}/edit`)
+                                          : openForm(row)
+                                      }
+                                      aria-label="Edit employee"
+                                    />
+                                  }
+                                >
+                                  <PencilIcon />
+                                </TooltipTrigger>
+                                <TooltipContent>Edit employee</TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                onClick={() => openForm(row)}
+                                aria-label={`Edit ${config.singular}`}
                               >
                                 <PencilIcon />
-                              </TooltipTrigger>
-                              <TooltipContent>Edit employee</TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              onClick={() => openForm(row)}
-                              aria-label={`Edit ${config.singular}`}
-                            >
-                              <PencilIcon />
-                            </Button>
-                          )
-                        ) : null}
-                        {canDelete ? (
-                          config.key === "employees" ? (
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <Button
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    onClick={() => setDeleting(row)}
-                                    aria-label="Delete employee"
-                                  />
-                                }
+                              </Button>
+                            )
+                          ) : null}
+                          {canDelete ? (
+                            config.key === "employees" ? (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon-xs"
+                                      onClick={() => setDeleting(row)}
+                                      aria-label="Delete employee"
+                                    />
+                                  }
+                                >
+                                  <Trash2Icon />
+                                </TooltipTrigger>
+                                <TooltipContent>Delete employee</TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                onClick={() => setDeleting(row)}
+                                aria-label={`Delete ${config.singular}`}
                               >
                                 <Trash2Icon />
-                              </TooltipTrigger>
-                              <TooltipContent>Delete employee</TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              onClick={() => setDeleting(row)}
-                              aria-label={`Delete ${config.singular}`}
-                            >
-                              <Trash2Icon />
-                            </Button>
-                          )
-                        ) : null}
+                              </Button>
+                            )
+                          ) : null}
                         </TooltipProvider>
                       </td>
                     ) : null}
@@ -1630,9 +1735,9 @@ export function EntityManager({
                     const isNumeric = numericColumns.includes(column)
                     const value = isNumeric
                       ? rows.reduce((sum, row) => {
-                          const raw = Number(row[column])
-                          return Number.isFinite(raw) ? sum + raw : sum
-                        }, 0)
+                        const raw = Number(row[column])
+                        return Number.isFinite(raw) ? sum + raw : sum
+                      }, 0)
                       : null
                     return (
                       <td
@@ -1640,7 +1745,7 @@ export function EntityManager({
                         className={cn(
                           "px-3 py-2 font-medium",
                           columnIndex === 0 &&
-                            "sticky left-0 z-10 bg-muted/30"
+                          "sticky left-0 z-10 bg-muted/30"
                         )}
                       >
                         {columnIndex === 0 ? "Totals" : isNumeric ? value : ""}
