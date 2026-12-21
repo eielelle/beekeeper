@@ -1,4 +1,4 @@
-﻿"use client"
+"use client"
 
 import { AutocompleteField } from "@/components/autocomplete-field"
 import { FileField } from "@/components/file-field"
@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { isFinanceConfigEntity } from "@/lib/entities/finance-config-validation"
 import { fieldDisplayLabel } from "@/lib/entities/format"
-import type { EntityConfig, FieldDef } from "@/lib/entities/types"
+import type { EntityConfig, EntityRow, FieldDef } from "@/lib/entities/types"
+import { numberingPreviewFor, type NumberingPreviews } from "@/lib/numbering"
 
 export function EntityForm({
   config,
