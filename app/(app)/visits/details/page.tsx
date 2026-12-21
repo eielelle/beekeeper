@@ -57,6 +57,7 @@ export default async function VisitDetailsPage() {
             canCreate={!config.readOnly && session.can(config.module, "create")}
             canUpdate={!config.readOnly && session.can(config.module, "update")}
             canDelete={!config.readOnly && session.can(config.module, "delete")}
+            kanban={{ groupBy: "status" }}
           />
         )}
       </div>
