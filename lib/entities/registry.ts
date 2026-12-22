@@ -63,6 +63,7 @@ const hiddenFields: Record<string, string[]> = {
  */
 const moduleViewEntities: Record<string, string[]> = {
   employees: ["employees"],
+  products: ["products"],
   visits: ["visit_plans", "routes", "route_stops", "visits", "visit_photos"],
 }
 
