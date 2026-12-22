@@ -48,22 +48,10 @@ export function AppNav({
   const [leadStagesConfigOpen, setLeadStagesConfigOpen] = React.useState(false)
   const [opportunitiesOpen, setOpportunitiesOpen] = React.useState(false)
   const [opportunityStagesOpen, setOpportunityStagesOpen] = React.useState(false)
-  const [expensesOpen, setExpensesOpen] = React.useState(
-    () => pathname === "/expenses" || pathname.startsWith("/expenses/"),
-  )
-  const [expenseConfigOpen, setExpenseConfigOpen] = React.useState(() =>
-    [
-      "/expenses/cash-advance-purposes",
-      "/expenses/bdf-areas",
-      "/expenses/bdf-categories",
-    ].includes(pathname),
-  )
-  const [bdfOpen, setBdfOpen] = React.useState(() =>
-    ["/expenses/bdf-items", "/expenses/bdf-reports"].includes(pathname),
-  )
-  const [fieldExpenseOpen, setFieldExpenseOpen] = React.useState(() =>
-    ["/expenses/expense-items", "/expenses/expense-reports"].includes(pathname),
-  )
+  const [expensesOpen, setExpensesOpen] = React.useState(false)
+  const [expenseConfigOpen, setExpenseConfigOpen] = React.useState(false)
+  const [bdfOpen, setBdfOpen] = React.useState(false)
+  const [fieldExpenseOpen, setFieldExpenseOpen] = React.useState(false)
   const [contactsOpen, setContactsOpen] = React.useState(false)
   const [contactsConfigOpen, setContactsConfigOpen] = React.useState(false)
   const [attendanceOpen, setAttendanceOpen] = React.useState(false)
