@@ -63,7 +63,6 @@ const hiddenFields: Record<string, string[]> = {
  */
 const moduleViewEntities: Record<string, string[]> = {
   employees: ["employees"],
-  products: ["products"],
   visits: ["visit_plans", "routes", "route_stops", "visits", "visit_photos"],
 }
 
@@ -107,6 +106,21 @@ const fieldOverrides: Record<string, Record<string, Partial<FieldDef>>> = {
   },
   positions: {
     status: activeStatusField,
+  },
+  products: {
+    uom_group_id: {
+      label: "UOM Group",
+      required: true,
+      type: "relation",
+      relation: { table: "uom_groups", field: "id", labelField: "name" },
+    },
+    default_uom_id: {
+      label: "Default UOM",
+      required: true,
+      type: "relation",
+      relation: { table: "uoms", field: "id", labelField: "name" },
+    },
+    base_uom_id: { hidden: true },
   },
   employees: {
     name_suffix: { label: "Suffix" },
