@@ -196,7 +196,7 @@ begin
     select * from (values
       (
         'Manager',
-        array['employees','attendance','leaves','outlets','visits','tracking','accounts','leads','opportunities','orders','sales','promos','products','inventory','production','assets','expenses','billing','tickets','forms','reports','activity','announcements','dashboard','approvals']::text[],
+        array['employees','attendance','leaves','outlets','visits','tracking','trucking','accounts','leads','opportunities','orders','sales','promos','products','inventory','production','assets','expenses','billing','tickets','forms','reports','activity','announcements','dashboard','approvals']::text[],
         array['view','create','update','approve','export']::text[],
         'team'
       ),
@@ -208,7 +208,7 @@ begin
       ),
       (
         'Field Staff',
-        array['employees','attendance','leaves','outlets','visits','tracking','expenses','forms','assets','sales','orders','products','inventory','announcements','activity']::text[],
+        array['employees','attendance','leaves','outlets','visits','tracking','trucking','expenses','forms','assets','sales','orders','products','inventory','announcements','activity']::text[],
         array['view','create','update']::text[],
         'own'
       ),
@@ -220,7 +220,7 @@ begin
       ),
       (
         'Viewer',
-        array['dashboard','activity','announcements','employees','attendance','leaves','outlets','visits','tracking','accounts','leads','opportunities','orders','sales','promos','products','inventory','production','assets','expenses','billing','forms','tickets','reports','administration','master_data']::text[],
+        array['dashboard','activity','announcements','employees','attendance','leaves','outlets','visits','tracking','trucking','accounts','leads','opportunities','orders','sales','promos','products','inventory','production','assets','expenses','billing','forms','tickets','reports','administration','master_data']::text[],
         array['view','export']::text[],
         'org'
       )
