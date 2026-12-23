@@ -581,6 +581,9 @@ export async function listEntities(
   if (config.tenantScoped) {
     query = query.eq("org_id", session.profile.org_id)
   }
+  if (config.fields.some((field) => field.name === "is_deleted")) {
+    query = query.eq("is_deleted", false)
+  }
   if (options.search?.trim() && config.searchColumns.length) {
     const cleanSearch = options.search.trim().replace(/[%(),]/g, "")
     if (cleanSearch) {
@@ -1076,7 +1079,11 @@ export async function removeEntity(
     if (error) return { ok: false, error: error.message }
     if (!deleted?.length) return { ok: false, error: "Record not found." }
   } else {
-    const { error } = await from(session, config).delete().eq("id", id)
+    const softDelete = config.fields.some((field) => field.name === "is_deleted")
+    const deleteQuery = softDelete
+      ? from(session, config).update({ is_deleted: true }).eq("id", id)
+      : from(session, config).delete().eq("id", id)
+    const { error } = await deleteQuery
     if (error) return { ok: false, error: error.message }
   }
 

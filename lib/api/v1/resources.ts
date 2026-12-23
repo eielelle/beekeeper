@@ -14,6 +14,7 @@ type Config = {
 }
 
 export const RESOURCES: Record<string, Config> = {
+  truckings: { table: "truckings" },
   accounts: { table: "accounts" },
   contacts: { table: "contacts" },
   leads: { table: "leads" },
@@ -40,6 +41,7 @@ export const RESOURCES: Record<string, Config> = {
 const CLIENT_UUID_TABLES = new Set(["visits", "attendances", "expenses", "orders"])
 
 const ALLOWED: Record<string, string[]> = {
+  truckings: ["id", "org_id", "name", "model", "plate_number", "capacity", "unit_of_volume_id", "remarks", "is_active", "is_deleted", "created_at", "updated_at"],
   accounts: ["id", "org_id", "account_no", "name", "legal_name", "tax_id", "owner_id", "price_list_id", "payment_term_days", "credit_limit", "status", "account_type_id", "source_id", "parent_account_id", "account_site", "website", "is_partner", "rating", "industry", "number_of_employees", "ownership", "description"],
   contacts: ["id", "org_id", "account_id", "first_name", "last_name", "title", "email", "phone", "is_primary", "owner_id", "phone2", "date_of_birth", "source_id", "parent_contact_id", "country", "state", "city", "zip", "description"],
   leads: ["id", "org_id", "company", "email", "phone", "owner_id", "score", "location", "converted_account_id", "converted_at", "stage_id", "first_name", "last_name", "title", "industry", "country", "region", "city", "postal_code", "remarks", "source_id", "annual_revenue"],
@@ -64,6 +66,7 @@ const ALLOWED: Record<string, string[]> = {
 }
 
 const ALIASES: Record<string, Record<string, string>> = {
+  truckings: { truck_name: "name", plate: "plate_number", volume_unit: "unit_of_volume_id", unit_of_volume: "unit_of_volume_id", active: "is_active", deleted: "is_deleted" },
   accounts: { account_code: "account_no", account_name: "name", terms: "payment_term_days", payment_terms: "payment_term_days", outstanding_balance: "balance" },
   contacts: { position: "title", account_code: "account_id" },
   leads: { lead_name: "first_name", notes: "remarks", description: "remarks" },
@@ -122,6 +125,7 @@ async function runList(ctx: ApiContext, resource: string, cursor: string | null,
   if (parents && parents.length === 0) return []
 
   let query: any = scope(ctx.db.from(RESOURCES[resource]!.table).select("*"), ctx, resource)
+  if (resource === "truckings") query = query.eq("is_deleted", false)
   query = applyParent(query, resource, parents)
   if (cursor) query = query.gt("updated_at", cursor)
 
@@ -149,6 +153,7 @@ async function rawById(ctx: ApiContext, resource: string, id: string) {
     let query: any = ctx.db.from(RESOURCES[resource]!.table).select("*").eq("id", id)
     query = scope(query, ctx, resource)
     query = applyParent(query, resource, parents)
+    if (resource === "truckings") return query.eq("is_deleted", false)
     return withDeleted ? query : query.is("deleted_at", null)
   }
 
@@ -639,6 +644,17 @@ export async function deleteResource(ctx: ApiContext, resource: string, id: stri
   if (!existing) throw errors.notFound(`${resource} record not found`)
   const now = new Date().toISOString()
   const parents = await parentIds(ctx, resource)
+  if (resource === "truckings") {
+    let query: any = ctx.db
+      .from(RESOURCES[resource]!.table)
+      .update({ is_deleted: true, updated_at: now })
+      .eq("id", id)
+    query = scope(query, ctx, resource)
+    query = applyParent(query, resource, parents)
+    const result = await query
+    if (result.error) throw result.error
+    return { ok: true, id, is_deleted: true }
+  }
   let query: any = ctx.db
     .from(RESOURCES[resource]!.table)
     .update({ deleted_at: now, updated_at: now })
