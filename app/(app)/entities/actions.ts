@@ -206,6 +206,9 @@ export async function searchRelationOptions(
 function revalidateModuleViews(entityModule: string) {
   const modulePath = `/${entityModule.replace("_", "-")}`
   revalidatePath(modulePath)
+  if (entityModule === "expenses") {
+    revalidatePath("/(app)/expenses/[entity]", "page")
+  }
   // The pipeline board lives at a dashboard sub-route.
   if (entityModule === "opportunities") revalidatePath(`${modulePath}/dashboard`)
 }
